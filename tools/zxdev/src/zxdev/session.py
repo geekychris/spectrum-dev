@@ -57,6 +57,12 @@ def _hexdump(addr: int, data: bytes) -> str:
     return "\n".join(lines)
 
 
+# commands that change the machine from the host (inputs are not in snapshots): they clear the rewind ring
+MUTATORS = frozenset({"write_mem", "set_reg", "press", "hold", "release", "type", "joystick", "sequence",
+                      "load", "reset", "reload", "power_cycle", "reboot", "machine", "load_state", "replay",
+                      "record_input", "arcade_play"})
+
+
 class Session:
     def __init__(self, emu: Emulator, info: dict):
         self.emu = emu
@@ -231,7 +237,11 @@ class Session:
             self.lock.acquire()
         try:
             try:
-                return table[cmd][0](**(args or {}))
+                res = table[cmd][0](**(args or {}))
+                if cmd in MUTATORS:      # the host changed the machine: rewind snapshots no longer replay
+                    from .devtools import DevTools
+                    DevTools(self.emu).invalidate_rewind()
+                return res
             finally:
                 # keep the registry current (a window session restarts ZEsarUX to switch machines)
                 now = {"zrcp_port": self.emu.port, "machine": self.emu.machine,

@@ -72,20 +72,29 @@ class DebugInfo:
         self.funcs += code
 
     def _add_sld(self, text: str):
+        """sjasmplus --sld: file|line|defFile|defLine|page|value|type|data
+        (type T = code line, F = function label, L = label, Z = device info)"""
         for ln in text.splitlines():
             p = ln.split("|")
-            if len(p) < 7 or p[5] not in ("T", "F", "L"):
+            if len(p) < 7 or p[6] not in ("T", "F"):
                 continue
-            if p[5] == "T":
-                self._add_line(int(p[4]) & 0xFFFF, p[0], int(p[1]))
-            elif p[5] == "F":
-                self.funcs.append((int(p[4]) & 0xFFFF, p[6]))
+            try:
+                addr = int(p[5]) & 0xFFFF
+            except ValueError:
+                continue
+            if p[6] == "T":
+                self._add_line(addr, p[0], int(p[1]))
+            elif len(p) > 7 and p[7] and not re.search(r"[>.]", p[7]):   # not macro/local labels
+                self.funcs.append((addr, p[7]))
 
     def _finish(self):
         self.funcs = sorted(set(self.funcs))
         for i, (a, n) in enumerate(self.funcs):
             self.func_end[n] = self.funcs[i + 1][0] if i + 1 < len(self.funcs) else a + 1
         self._addrs = sorted(self.lines)
+        if self.funcs and self._addrs and self._addrs[-1] >= self.funcs[-1][0]:
+            n = self.funcs[-1][1]       # the last function runs to its last known source line
+            self.func_end[n] = max(self.func_end[n], self._addrs[-1] + 1)
         self.by_line = {}
         for a in self._addrs:
             self.by_line.setdefault(self.lines[a], []).append(a)

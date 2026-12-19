@@ -17,6 +17,9 @@ class ZrcpError(RuntimeError):
     pass
 
 
+_QUICKACK = getattr(socket, "TCP_QUICKACK", 0)
+
+
 class Zrcp:
     def __init__(self, port: int, host: str = "127.0.0.1", connect_timeout: float = 15.0):
         deadline = time.monotonic() + connect_timeout
@@ -45,6 +48,11 @@ class Zrcp:
             if not d:
                 raise ZrcpError("ZRCP connection closed (emulator exited?)")
             buf += d
+            if _QUICKACK:        # Linux: ack at once, or the server's Nagle holds the prompt ~40 ms
+                try:
+                    self.sock.setsockopt(socket.IPPROTO_TCP, _QUICKACK, 1)
+                except OSError:
+                    pass
             m = _PROMPT.search(buf)
             if m:
                 self.step_mode = m.group(1) is not None

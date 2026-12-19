@@ -61,7 +61,7 @@ all: $(OUT)
 	@echo "built $(OUT)"
 $(OUT): $(wildcard $(SRC_DIR)/*.asm $(SRC_DIR)/*.inc $(SDK_DIR)/include/*.inc)
 	mkdir -p $(BUILD)
-	sjasmplus --nologo --fullpath -I$(SDK_DIR)/include --sym=$(BUILD)/$(NAME).sym \
+	sjasmplus --nologo --fullpath -I$(SDK_DIR)/include --sym=$(BUILD)/$(NAME).sym --sld=$(BUILD)/$(NAME).sld \
 	  --lst=$(BUILD)/$(NAME).lst -DNAME=$(NAME) $(EXTRA_ASFLAGS) $(ASM_MAIN)
 clean:
 	rm -rf $(BUILD)

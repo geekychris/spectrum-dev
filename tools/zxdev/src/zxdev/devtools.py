@@ -9,7 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import annotations as ann_mod
-from . import disasm, walkthrough
+from . import disasm, hwinspect, walkthrough
+from .debugger import Debugger, EmuMachine
 from .callstack import build_callstack, ix_frames
 from .dbginfo import DebugInfo
 from .emu import EmulatorError, repo_root
@@ -22,9 +23,32 @@ class DevTools:
         self.root = Path(root) if root else repo_root()
 
     # -- helpers --------------------------------------------------------
+    def _debugger(self) -> Debugger:
+        """one Debugger per emulator (breakpoints, watches and the rewind ring live in it)"""
+        e = self.emu
+        p = e.program
+        key = (p, Path(p).with_suffix(".map").stat().st_mtime if p and Path(p).with_suffix(".map").exists() else None)
+        d = getattr(e, "_dbgr", None)
+        if d is None:
+            d = Debugger(EmuMachine(e), self._dbg(), lambda n: e.symbols.lookup(n))
+            d.key = key
+            e._dbgr = d
+        elif d.key != key:                      # another program: new line tables
+            d.dbg, d.key = self._dbg(), key
+        # forget what the legacy break/watch/delete commands removed behind our back
+        live = {b["index"] for b in e._bps.values()}
+        for a, b in list(d.bps.items()):
+            if b["id"] not in live:
+                d.bps.pop(a)
+        d.wps = [w for w in d.wps if w["addr"] in e._watches]
+        return d
+
     def _dbg(self) -> DebugInfo:
         p = self.emu.program
-        return DebugInfo.load(Path(p).with_suffix(".map")) if p else DebugInfo()
+        if not p:
+            return DebugInfo()
+        pp = Path(p)
+        return DebugInfo.load(pp.with_suffix(".map"), pp.with_suffix(".sld"))
 
     def _ctx(self, regs=None) -> Context:
         e = self.emu
@@ -76,6 +100,78 @@ class DevTools:
         ln = dbg.line_at(a)
         return {"addr": a, "file": ln[0] if ln else None, "line": ln[1] if ln else None,
                 "function": dbg.fn_of(a)}
+
+    # -- debugger -------------------------------------------------------
+    def dbg_resume(self, max_frames=500):
+        return self._debugger().resume(int(max_frames))
+
+    def dbg_step(self):
+        return self._debugger().stepi()
+
+    def dbg_step_over(self):
+        return self._debugger().step_over()
+
+    def step_out(self):
+        return self._debugger().step_out()
+
+    def step_line(self, mode="over"):
+        return self._debugger().step_line(mode)
+
+    def run_to_addr(self, addr):
+        return self._debugger().run_to(self.emu.addr(addr))
+
+    def break_line(self, file, line, condition=None):
+        return self._debugger().break_line(file, int(line), condition)
+
+    def break_if(self, addr, condition=None):
+        return self._debugger().break_at(self.emu.addr(addr), condition)
+
+    def watch_ex(self, addr, length=1, kind="w", value=None):
+        if isinstance(value, str):
+            value = self.emu.addr(value)
+        return self._debugger().watch(self.emu.addr(addr), int(length), kind, value)
+
+    def watch_expr(self, expr):
+        return {"exprs": self._debugger().watch_expr(expr)}
+
+    def unwatch_expr(self, expr=None):
+        self._debugger().unwatch_expr(expr)
+        return {"exprs": self._debugger().exprs}
+
+    def debug_state(self):
+        d = self._debugger()
+        s = d.state()
+        s.update({"machine": self.emu.machine, "program": self.emu.program,
+                  "has_line_info": bool(d.dbg), "files": sorted(d.dbg.files),
+                  "frame": self.emu.position()["frame"]})
+        return s
+
+    def rewind_enable(self, on=True):
+        return self._debugger().rewind_enable(on)
+
+    def rewind(self, unit="frame", count=1):
+        return self._debugger().rewind(unit, count)
+
+    def rewind_status(self):
+        return self._debugger().rewind_status()
+
+    def hw_inspect(self):
+        e = self.emu
+        if e.machine == "next":
+            def sprites():
+                return e._zone_read(31, 0, 640)
+            turbo = None
+            try:
+                turbo = int(e._cmd("get-cpu-turbo-speed").strip().split()[0])
+            except (ValueError, IndexError, EmulatorError):
+                pass
+            return {"machine": e.machine, **hwinspect.inspect_next(e._reg, sprites, turbo)}
+        return hwinspect.inspect_spectrum(e._cmd("get-io-ports"), e.machine)
+
+    def invalidate_rewind(self):
+        d = getattr(self.emu, "_dbgr", None)
+        if d is not None:
+            d.invalidate()
 
     def _listing(self, z80n=None, trace=()):
         e = self.emu
@@ -138,6 +234,22 @@ class DevTools:
 
     def commands(self):
         return {
+            "dbg_resume": (self.dbg_resume, "dbg_resume(max_frames=500): run; conditions/value filters auto-resume"),
+            "dbg_step": (self.dbg_step, "dbg_step(): one instruction (returns the stop record)"),
+            "dbg_step_over": (self.dbg_step_over, "dbg_step_over(): step over CALL/RST, recursion-safe (SP checked)"),
+            "step_out": (self.step_out, "step_out(): run to the return address of the current function"),
+            "step_line": (self.step_line, "step_line(mode=over|into): to the next source line (needs zcc -debug)"),
+            "run_to_addr": (self.run_to_addr, "run_to_addr(addr): temporary breakpoint and run"),
+            "break_line": (self.break_line, "break_line(file, line, condition?): breakpoint at a source line"),
+            "break_if": (self.break_if, "break_if(addr, condition?): breakpoint with a host-side expression, e.g. 'a == 3'"),
+            "watch_ex": (self.watch_ex, "watch_ex(addr, length=1, kind=w|r|rw, value?): watchpoint with an optional value filter"),
+            "watch_expr": (self.watch_expr, "watch_expr(expr): evaluated at every stop (debug_state)"),
+            "unwatch_expr": (self.unwatch_expr, "unwatch_expr(expr?)"),
+            "debug_state": (self.debug_state, "debug_state(): regs, flags, source line, call stack, watches, breakpoints, rewind"),
+            "rewind_enable": (self.rewind_enable, "rewind_enable(on=true): snapshot ring (every 5 frames, 120 max)"),
+            "rewind": (self.rewind, "rewind(unit=frame|instruction, count=1): go back in time (deterministic replay)"),
+            "rewind_status": (self.rewind_status, "rewind_status()"),
+            "hw_inspect": (self.hw_inspect, "hw_inspect(): ULA/border, 128K paging, AY registers; Next: MMU, Layer 2, sprites, copper, turbo"),
             "eval": (self.eval, "eval(expr): expression over regs/flags/symbols/byte()/word(), e.g. 'a == 3 && byte(score) > 10'"),
             "callstack": (self.callstack, "callstack(items=8): best-effort frames from SP (+ IX chain) with source lines"),
             "source_at": (self.source_at, "source_at(addr=pc): file/line/function from the map's debug info (zcc -debug)"),
