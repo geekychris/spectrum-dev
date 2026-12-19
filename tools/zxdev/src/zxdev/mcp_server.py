@@ -638,32 +638,73 @@ def emu_source_at(addr: str = "pc") -> str:
     return _j(_call("source_at", addr=addr))
 
 
+def _offline(project: str, file: str, load: str):
+    """a source that needs no session: a project's built image or a file in the repo"""
+    return {"project": project or None, "file": file or None, "load": load or None, "live": False, "z80n": None}
+
+
 @server.tool()
-def disasm_range(start: str = "pc", count: int = 40) -> str:
-    """Disassemble live memory (Z80, or Z80N on the Next) with labels, code/data split and xref counts."""
+def disasm_range(start: str = "pc", count: int = 40, project: str = "", file: str = "", load: str = "") -> str:
+    """Disassemble (Z80, Z80N for .nex/Next) with labels, code/data split and xref counts. Live session memory by
+    default; project=<name> (its newest build) or file=<.sna/.tap/.nex/.bin in the repo, load=addr for .bin> need no session."""
+    if project or file:
+        from . import disasm_service as ds
+        b = ds.build(repo_root(), _offline(project, file, load))
+        st = None if start in ("pc", "") else int(str(start), 0)
+        return _j({**ds.window(b["listing"], 0, count, st if st is not None else b["meta"]["entries"][0] if b["meta"]["entries"] else 0),
+                   "meta": b["meta"]})
     return _j(_call("disasm_range", start=start, count=count))
 
 
 @server.tool()
-def disasm_xrefs(addr: str) -> str:
-    """Cross-references to an address: call, jp, jr, read, write, ptr."""
+def disasm_xrefs(addr: str, project: str = "", file: str = "", load: str = "") -> str:
+    """Cross-references to an address: call, jp, jr, read, write, ptr, dyn-call/dyn-jump (from a trace)."""
+    if project or file:
+        from . import disasm_service as ds
+        lst = ds.build(repo_root(), _offline(project, file, load))["listing"]
+        a = int(str(addr), 0)
+        return _j({"addr": a, "label": lst.labels.get(a), "xrefs": lst.xrefs.get(a, [])})
     return _j(_call("disasm_xrefs", addr=addr))
 
 
 @server.tool()
 def disasm_annotate(addr: str = "", label: str = "", comment: str = "", start: str = "", end: str = "",
-                    region: str = "") -> str:
-    """Save a label/comment at addr, or mark [start,end) as region=code|data|text|word|clear (projects/<p>/disasm.json)."""
+                    region: str = "", project: str = "", file: str = "", load: str = "") -> str:
+    """Save a label/comment at addr, or mark [start,end) as region=code|data|text|word|clear (projects/<p>/disasm.json,
+    or <file>.disasm.json for a file source)."""
+    if project or file:
+        from . import disasm_service as ds
+        a = {k: v for k, v in dict(addr=addr, label=label, comment=comment, start=start, end=end,
+                                   region=region).items() if v}
+        return _j(ds.annotate(repo_root(), _offline(project, file, load), a))
     kw = {k: v for k, v in dict(addr=addr, label=label, comment=comment, start=start, end=end,
                                 region=region).items() if v}
     return _j(_call("disasm_annotate", **kw))
 
 
 @server.tool()
-def disasm_export(path: str = "") -> str:
-    """Export live memory as sjasmplus source (assembles back to the same bytes). Returns the text, or writes path."""
+def disasm_export(path: str = "", project: str = "", file: str = "", load: str = "") -> str:
+    """Export as sjasmplus source (assembles back to the same bytes): live memory, or project=/file= without a session.
+    Returns the text, or writes path."""
+    if project or file:
+        from . import disasm as dis, disasm_service as ds
+        b = ds.build(repo_root(), _offline(project, file, load))
+        text = dis.export_sjasmplus(b["listing"], b["meta"]["source"])
+        if path:
+            from pathlib import Path
+            p = Path(path) if Path(path).is_absolute() else repo_root() / path
+            p.write_text(text)
+            return _j({"path": str(p), "lines": text.count("\n")})
+        return text
     r = _call("disasm_export", **({"path": path} if path else {}))
     return r["text"] if r.get("text") else _j(r)
+
+
+@server.tool()
+def disasm_coverage(action: str = "capture", frames: int = 300) -> str:
+    """Execution trace of the live session for the disassembler (zxh-cov): action=capture|start|stop|take|clear|status.
+    Traced instructions are classed as code even with no path from an entry point."""
+    return _j(_call("coverage", action=action, frames=frames))
 
 
 @server.tool()

@@ -9,7 +9,7 @@ NEW = {"emu_eval": "eval", "emu_callstack": "callstack", "emu_source_at": "sourc
        "emu_break_line": "break_line", "emu_break_if": "break_if", "emu_watch_ex": "watch_ex",
        "emu_watch_expr": "watch_expr", "emu_debug_state": "debug_state", "emu_resume_debug": "dbg_resume",
        "emu_hw_inspect": "hw_inspect", "emu_rewind_enable": "rewind_enable", "emu_rewind": "rewind",
-       "emu_rewind_status": "rewind_status"}
+       "emu_rewind_status": "rewind_status", "disasm_coverage": "coverage"}
 
 
 def test_new_tools_map_to_session_commands():
