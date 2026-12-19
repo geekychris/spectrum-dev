@@ -22,3 +22,8 @@ pass twice and are identical) and the UI button (Playwright test with a throwawa
 **Not done: the other 34 arcade games.** They are z88dk C projects and z88dk could not be built in the authoring environment, so
 no input script could be recorded for them. Doing it is mechanical per game: `./zx build g && ./zx walkthrough g --scaffold`, edit the
 captions/inputs, `./zx walkthrough g --record`, commit. No hashes or inputs were invented.
+
+Batch helpers: `./zx walkthrough --all --scaffold` writes skeletons for every arcade game (never overwrites; they
+have no hashes, so commit them only after `--record`), `--all --record` / `--all --check` run one subprocess per game
+and print a PASS/FAIL table. `tests/unit/test_walkthrough_coverage.py` lists the games still pending; remove a game
+from its `PENDING` set when you record it.

@@ -144,6 +144,32 @@ sys.exit(_walkthrough_test.main("{game}"))
     return written
 
 
+def arcade_games(root=None) -> list[str]:
+    base = Path(root or repo_root()) / "projects"
+    return sorted(d.name for d in base.iterdir() if (d / "arcade.json").exists())
+
+
+def run_all(mode: str, root=None) -> int:
+    """scaffold / record / check every arcade game, one subprocess per game, then a pass/fail table"""
+    import subprocess
+    rows = []
+    for g in arcade_games(root):
+        if mode == "scaffold":
+            ok = True
+            try:
+                scaffold(g, root)
+            except Exception as ex:     # noqa: BLE001 - reported in the table
+                ok = False
+                print(f"{g}: {ex}", file=sys.stderr)
+        else:
+            flag = "--record" if mode == "record" else "--check"
+            ok = subprocess.run([sys.executable, "-m", "zxdev.cli", "walkthrough", g, flag]).returncode == 0
+        rows.append((g, ok))
+    for g, ok in rows:
+        print(f"{'PASS' if ok else 'FAIL'}  {g}")
+    return 0 if all(ok for _, ok in rows) else 1
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) == 2 and argv[0] == "--once":

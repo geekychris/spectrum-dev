@@ -181,6 +181,11 @@ def cmd_replay(a) -> int:
 
 def cmd_walkthrough(a) -> int:
     from . import walkthrough as wt, walkthrough_run as wr
+    if a.all:
+        return wr.run_all("scaffold" if a.scaffold else "record" if a.record else "check")
+    if not a.game:
+        print("walkthrough: give a game, or --all", file=sys.stderr)
+        return 2
     if a.scaffold:
         for f in wr.scaffold(a.game) or ["(everything exists already)"]:
             print(f)
@@ -363,7 +368,8 @@ def main(argv=None) -> int:
     p.add_argument("--zoom", type=int)
 
     p = sub.add_parser("walkthrough", help="play, check, record or scaffold a game's captioned input script")
-    p.add_argument("game")
+    p.add_argument("game", nargs="?", help="project name (omit with --all)")
+    p.add_argument("--all", action="store_true", help="every project with an arcade.json (with --scaffold/--record/--check)")
     p.add_argument("--check", action="store_true", help="play twice (own process each) and compare")
     p.add_argument("--record", action="store_true", help="fill checkpoint hashes, write screenshots + GIF")
     p.add_argument("--scaffold", action="store_true", help="write WALKTHROUGH.md + script skeleton from arcade.json")
