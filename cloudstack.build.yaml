@@ -9,4 +9,4 @@ commands:
   setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy
   verify: ./scripts/ci-prcheck.sh
 environment:
-  capabilities: [python-3, cpp-toolchain, docker]
+  capabilities: [python-3, cpp-toolchain, docker-cli]
