@@ -369,7 +369,7 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("walkthrough", help="play, check, record or scaffold a game's captioned input script")
     p.add_argument("game", nargs="?", help="project name (omit with --all)")
-    p.add_argument("--all", action="store_true", help="every project with an arcade.json (with --scaffold/--record/--check)")
+    p.add_argument("--all", action="store_true", help="with --scaffold/--record: every arcade game; with --check: every game that has a walkthrough")
     p.add_argument("--check", action="store_true", help="play twice (own process each) and compare")
     p.add_argument("--record", action="store_true", help="fill checkpoint hashes, write screenshots + GIF")
     p.add_argument("--scaffold", action="store_true", help="write WALKTHROUGH.md + script skeleton from arcade.json")

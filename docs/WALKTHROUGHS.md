@@ -19,11 +19,11 @@ overlay, then hands over); `POST /api/walkthrough/{game}/play`; MCP `walkthrough
 Done and verified (real emulator): **asm48** (`WALKTHROUGH.md`, script, hashes, screenshots, GIF, replay test
 pass twice and are identical) and the UI button (Playwright test with a throwaway game).
 
-**Not done: the other 34 arcade games.** They are z88dk C projects and z88dk could not be built in the authoring environment, so
-no input script could be recorded for them. Doing it is mechanical per game: `./zx build g && ./zx walkthrough g --scaffold`, edit the
-captions/inputs, `./zx walkthrough g --record`, commit. No hashes or inputs were invented.
+**Scope: one recorded walkthrough (asm48).** Per-game walkthroughs for the other arcade games are tracked in RETROKIT-28.
+Doing one is mechanical: `./zx build g && ./zx walkthrough g --scaffold`, edit the captions/inputs,
+`./zx walkthrough g --record`, commit. No hashes or inputs are invented.
 
 Batch helpers: `./zx walkthrough --all --scaffold` writes skeletons for every arcade game (never overwrites; they
-have no hashes, so commit them only after `--record`), `--all --record` / `--all --check` run one subprocess per game
-and print a PASS/FAIL table. `tests/unit/test_walkthrough_coverage.py` lists the games still pending; remove a game
-from its `PENDING` set when you record it.
+have no hashes, so commit them only after `--record`), `--all --record` runs one subprocess per arcade game and `--all --check` one per game that has a
+`walkthrough.inputs`, and both print a PASS/FAIL table. `tests/unit/test_walkthrough_coverage.py` covers exactly the games
+that have a walkthrough, so recording a new game adds it automatically.

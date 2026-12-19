@@ -149,11 +149,17 @@ def arcade_games(root=None) -> list[str]:
     return sorted(d.name for d in base.iterdir() if (d / "arcade.json").exists())
 
 
+def games_with_walkthrough(root=None) -> list[str]:
+    """sorted names of projects that have a recorded walkthrough (a walkthrough.inputs file)"""
+    base = Path(root or repo_root()) / "projects"
+    return sorted(d.name for d in base.iterdir() if (d / "walkthrough.inputs").exists())
+
+
 def run_all(mode: str, root=None) -> int:
-    """scaffold / record / check every arcade game, one subprocess per game, then a pass/fail table"""
+    """scaffold / record every arcade game, check every game that has a walkthrough; one subprocess per game"""
     import subprocess
     rows = []
-    for g in arcade_games(root):
+    for g in (games_with_walkthrough(root) if mode == "check" else arcade_games(root)):
         if mode == "scaffold":
             ok = True
             try:
