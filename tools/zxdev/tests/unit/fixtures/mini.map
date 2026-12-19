@@ -1,0 +1,11 @@
+_main                           = $8000 ; addr, public, , m_c, code_compiler, m.c:3
+__C_LINE_3_m_c                  = $8000 ; addr, local, , m_c, code_compiler, m.c:3
+__C_LINE_4_m_c                  = $8004 ; addr, local, , m_c, code_compiler, m.c:4
+__C_LINE_5_m_c                  = $8009 ; addr, local, , m_c, code_compiler, m.c:5
+_fib                            = $8020 ; addr, public, , m_c, code_compiler, m.c:10
+__C_LINE_10_m_c                 = $8020 ; addr, local, , m_c, code_compiler, m.c:10
+__C_LINE_11_m_c                 = $8026 ; addr, local, , m_c, code_compiler, m.c:11
+_helper                         = $8040 ; addr, public, , h_asm, code_user, helper.asm:2
+__ASM_LINE_2_h_asm              = $8040 ; addr, local, , h_asm, code_user, helper.asm:2
+_counter                        = $9000 ; addr, public, , m_c, bss_compiler, m.c:1
+l_main_00116                    = $8003 ; addr, local, , m_c, code_compiler, m.c:3
