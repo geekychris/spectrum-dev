@@ -1,7 +1,6 @@
 """Fixtures for the browser tests: a DevBench server on a free port, the debugger test program.
 Skipped when Playwright, a Chromium, the emulator or sjasmplus/Docker is missing."""
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -19,23 +18,16 @@ sys.path.insert(0, str(ROOT / "tools" / "zxdev" / "tests"))
 SHOTS = ROOT / "build" / "ui"
 
 
-def _chromium():
-    for c in (os.environ.get("ZX_CHROMIUM"), shutil.which("chromium"), shutil.which("chromium-browser"),
-              shutil.which("google-chrome")):
-        if c:
-            return c
-    return None
-
-
 @pytest.fixture(scope="session")
 def browser():
     sync = pytest.importorskip("playwright.sync_api", reason="pip install playwright (the `ui` extra)")
+    import browser_launch
     with sync.sync_playwright() as p:
         try:
-            exe = _chromium()
-            b = p.chromium.launch(executable_path=exe, args=["--no-sandbox"]) if exe else p.chromium.launch()
-        except Exception as ex:                      # no browser installed
-            pytest.skip(f"no Chromium: {ex}")
+            b = browser_launch.launch(p)
+        except browser_launch.LaunchError as ex:     # no usable browser
+            print(f"Chromium launch failed:\n{ex}", file=sys.stderr)
+            pytest.skip(f"no Chromium (full stderr in {browser_launch.LOG})")
         yield b
         b.close()
 

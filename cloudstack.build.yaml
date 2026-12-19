@@ -13,11 +13,16 @@
 # flex, re2c, Perl modules) does not fit the setup budget. It is reported as "SKIP* dbtest (allowed: ...)", never as PASS, and
 # runs wherever zcc is on PATH (an image with z88dk, or ZX_CI_BUILD_Z88DK=1 for a long setup). Remove the allowance once an image has it.
 #
+# UI tests launch Chromium with --no-sandbox --disable-dev-shm-usage (tools/zxdev/tests/browser_launch.py), installed into a
+# job-owned PLAYWRIGHT_BROWSERS_PATH. If the non-root agent lacks Chromium's system libraries (proved by ldd in ci-provision.sh),
+# the ui skip is allowed and reported as SKIP* with the libraries (PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1); the agent image needs them
+# (cloud-stack ticket). Remove the flag once it has them.
+#
 # No docker-cli capability: the platform cannot provide it, and nothing here starts docker.
 stack: generic
 commands:
   # setup also provisions the native toolchains (sjasmplus, ZEsarUX + zxh, Chromium; z88dk opt-in) via scripts/ci-provision.sh
-  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache "playwright>=1.40,<2" "httpx>=0.27,<1" || true) && bash scripts/ci-provision.sh
-  verify: PRCHECK_STRICT=1 PRCHECK_ALLOW_SKIP=dbtest bash scripts/ci-prcheck.sh
+  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache "playwright>=1.49,<2" "httpx>=0.27,<1" || true) && bash scripts/ci-provision.sh
+  verify: PRCHECK_STRICT=1 PRCHECK_ALLOW_SKIP=dbtest PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1 bash scripts/ci-prcheck.sh
 environment:
   capabilities: [python-3, cpp-toolchain]

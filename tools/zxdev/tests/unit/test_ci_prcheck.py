@@ -54,7 +54,7 @@ def test_failing_stage1_fails(tmp_path):
     assert r.returncode == 1
 
 
-ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,ui tests"
+ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,ui"
 
 
 def test_allowed_skip_is_reported_but_not_fatal_in_strict(tmp_path):
@@ -69,3 +69,37 @@ def test_allow_list_is_per_name(tmp_path):
     r = run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ALLOW_SKIP=allow)
     assert r.returncode == 1
     assert "SKIPs are failures in strict mode" in r.stdout
+
+
+def _ui_run(tmp_path, libs, **env):
+    marker = ROOT / "build" / "chromium-missing-libs.txt"
+    had = marker.read_text() if marker.exists() else None
+    marker.parent.mkdir(exist_ok=True)
+    try:
+        if libs is None:
+            marker.unlink(missing_ok=True)
+        else:
+            marker.write_text(libs)
+        return run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ALLOW_SKIP=ALL_HEAVY.replace(",ui", ""), **env)
+    finally:
+        if had is None:
+            marker.unlink(missing_ok=True)
+        else:
+            marker.write_text(had)
+
+
+def test_ui_skip_fatal_in_strict(tmp_path):
+    r = _ui_run(tmp_path, None)
+    assert r.returncode == 1
+    assert "SKIPs are failures" in r.stdout
+
+
+def test_ui_allow_requires_marker(tmp_path):
+    r = _ui_run(tmp_path, None, PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 1
+
+
+def test_ui_allow_with_marker(tmp_path):
+    r = _ui_run(tmp_path, "\tlibnss3.so => not found\n", PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP*" in r.stdout and "libnss3" in r.stdout

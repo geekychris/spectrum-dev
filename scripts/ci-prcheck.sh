@@ -8,6 +8,9 @@
 #
 # PRCHECK_FAST=1    stage 1 only (agent sandbox)
 # PRCHECK_STRICT=1  any SKIP fails the script (set it in Jenkins when the image provides the toolchains)
+# PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when ci-provision.sh proved Chromium lacks system libraries
+#                   (build/chromium-missing-libs.txt from ldd; needs root to fix, ticket for the agent image). A launch bug
+#                   without that proof stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows only "dbtest":
 #                   z88dk has no prebuilt Linux release (nightly/releases are source-only; a source build needs gmp, m4,
@@ -24,6 +27,8 @@ if [ "${PRCHECK_NO_TOOLS:-0}" != "1" ]; then
   [ -d "$TOOLS/z88dk/lib/config" ] && export ZCCCFG="$TOOLS/z88dk/lib/config"
   [ -d "$TOOLS/z88dk" ] && export Z88DK_PATH="$TOOLS/z88dk"
 fi
+# Chromium installed by ci-provision.sh lives in a job-owned cache
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$TOOLS/playwright-browsers}"
 export PYTHONPATH="$PWD/tools/zxdev/src${PYTHONPATH:+:$PYTHONPATH}"
 LOGDIR="${TMPDIR:-/tmp}/prcheck.$$"
 mkdir -p "$LOGDIR"
@@ -93,7 +98,14 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   run_heavy "asm48 walkthrough replay" "$r" python projects/asm48/test_walkthrough.py
 
   r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"
-  run_heavy "ui tests" "$r" python -m pytest -q -rs tools/zxdev/tests/ui -c tools/zxdev/pyproject.toml --rootdir tools/zxdev
+  # the ui skip is allowed only when ci-provision.sh proved missing system libraries (marker file) and the job opted in
+  if [ "${PRCHECK_ALLOW_UI_SKIP_NO_LIBS:-0}" = "1" ] && [ -s build/chromium-missing-libs.txt ]; then
+    PRCHECK_ALLOW_SKIP="${PRCHECK_ALLOW_SKIP:-},ui"
+    [ -n "$r" ] || r="missing libs: $(sort -u build/chromium-missing-libs.txt | tr -s ' \t\n' ' ')"
+  fi
+  run_heavy "ui" "$r" python -m pytest -q -rs tools/zxdev/tests/ui -c tools/zxdev/pyproject.toml --rootdir tools/zxdev
+  case "${ROWS[${#ROWS[@]}-1]}" in SKIP*)
+    for f in build/ui/chromium-launch.log build/chromium-missing-libs.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done ;; esac
 fi
 
 echo; echo "pr-check summary:"; printf '  %s\n' "${ROWS[@]}"

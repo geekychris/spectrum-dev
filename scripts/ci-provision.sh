@@ -50,9 +50,22 @@ fi
 py="$ZX_ROOT/.venv/bin/python"; [ -x "$py" ] || py=python3
 if "$py" -c 'import playwright' 2>/dev/null; then
   step "Chromium for Playwright"
-  # --with-deps needs root/sudo (it would prompt for a password otherwise): only then
-  { [ "$CAN_APT" = 1 ] && $SUDO env "PATH=$PATH" "$py" -m playwright install --with-deps chromium >"$ZX_ROOT/build/playwright.log" 2>&1; } \
-    || "$py" -m playwright install chromium >>"$ZX_ROOT/build/playwright.log" 2>&1 \
-    && ok "chromium" || warn "playwright chromium install failed (build/playwright.log)"
+  # a browser cache the job owns (the agent's home may be read-only or shared); ci-prcheck.sh exports the same path
+  export PLAYWRIGHT_BROWSERS_PATH="$TOOLS/playwright-browsers"; mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+  : >"$ZX_ROOT/build/playwright.log"
+  if [ "$CAN_APT" = 1 ]; then $SUDO env "PATH=$PATH" "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" "$py" -m playwright install-deps chromium >>"$ZX_ROOT/build/playwright.log" 2>&1; fi
+  if "$py" -m playwright install chromium-headless-shell >>"$ZX_ROOT/build/playwright.log" 2>&1; then :
+  elif "$py" -m playwright install chromium >>"$ZX_ROOT/build/playwright.log" 2>&1; then :
+  else warn "playwright browser install failed (build/playwright.log)"; fi
+  rm -f "$ZX_ROOT/build/chromium-missing-libs.txt"
+  if "$py" "$ZX_ROOT/tools/zxdev/tests/browser_launch.py" >>"$ZX_ROOT/build/playwright.log" 2>&1; then ok "chromium"
+  else
+    warn "chromium does not start (build/ui/chromium-launch.log)"
+    # missing shared libraries are the one failure we can prove and cannot fix without root
+    for b in $(find "$PLAYWRIGHT_BROWSERS_PATH" -type f \( -name chrome -o -name headless_shell \) 2>/dev/null); do
+      have ldd && ldd "$b" 2>&1 | grep 'not found' >>"$ZX_ROOT/build/chromium-missing-libs.txt"
+    done
+    [ -s "$ZX_ROOT/build/chromium-missing-libs.txt" ] && warn "missing libs: $(sort -u "$ZX_ROOT/build/chromium-missing-libs.txt" | tr -s ' \t\n' ' ')"
+  fi
 fi
 exit 0
