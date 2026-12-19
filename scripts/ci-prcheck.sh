@@ -8,6 +8,11 @@
 #
 # PRCHECK_FAST=1    stage 1 only (agent sandbox)
 # PRCHECK_STRICT=1  any SKIP fails the script (set it in Jenkins when the image provides the toolchains)
+# PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
+#                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows only "dbtest":
+#                   z88dk has no prebuilt Linux release (nightly/releases are source-only; a source build needs gmp, m4,
+#                   bison, flex, re2c and Perl modules and takes 30-100 min), so pr-check cannot provide zcc. The C
+#                   debug-test program and its C round trip run wherever zcc is on PATH (`./zx build dbtest`).
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 [ "${PRCHECK_NO_VENV:-0}" = "1" ] || export PATH="$PWD/.venv/bin:$PATH"
@@ -44,10 +49,18 @@ have_c()   { { command -v zcc >/dev/null 2>&1 && command -v sjasmplus >/dev/null
 have_emu() { [ "${PRCHECK_NO_TOOLS:-0}" != "1" ] && [ -x third_party/zesarux/src/zesarux ]; }
 have_ui()  { python -c 'import playwright' >/dev/null 2>&1; }
 
+# skip <name> <reason>: counts against strict mode unless the name is in PRCHECK_ALLOW_SKIP
+skip() {
+  case ",${PRCHECK_ALLOW_SKIP:-}," in
+    *",$1,"*) row "SKIP*" "$1 (allowed: $2)"; echo "SKIP: $1 ($2) [allowed by PRCHECK_ALLOW_SKIP]" ;;
+    *) SKIPPED=1; row SKIP "$1 ($2)"; echo "SKIP: $1 ($2)" ;;
+  esac
+}
+
 # run_heavy <name> <reason-if-missing-or-empty> <cmd...>   (reason empty = prerequisites present)
 run_heavy() {
   local name="$1" why="$2"; shift 2
-  if [ -n "$why" ]; then SKIPPED=1; row SKIP "$name ($why)"; echo "SKIP: $name ($why)"; return; fi
+  if [ -n "$why" ]; then skip "$name" "$why"; return; fi
   local log="$LOGDIR/$(echo "$name" | tr -c 'A-Za-z0-9' _).log"
   "$@" >"$log" 2>&1
   local rc=$?
@@ -57,7 +70,7 @@ run_heavy() {
   local s
   s=$(grep -E '^SKIP: ' "$log" | head -n 1)
   if [ -z "$s" ] && grep -qE '^[0-9]+ skipped' "$log" && ! grep -qE '[0-9]+ passed' "$log"; then s=$(grep -E '^SKIPPED ' "$log" | head -n 1); fi
-  if [ -n "$s" ]; then SKIPPED=1; row SKIP "$name (${s#SKIP*: })"; echo "SKIP: $name (${s#SKIP*: })"
+  if [ -n "$s" ]; then skip "$name" "${s#SKIP*: }"
   else row PASS "$name"; grep -E '^SKIPPED ' "$log" | sed 's/^/        partial skip: /'; fi
 }
 

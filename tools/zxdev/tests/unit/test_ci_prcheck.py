@@ -52,3 +52,20 @@ def test_failing_stage1_fails(tmp_path):
     e = {"PRCHECK_NO_VENV": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "PRCHECK_FAST": "1"}
     r = subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
     assert r.returncode == 1
+
+
+ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,ui tests"
+
+
+def test_allowed_skip_is_reported_but_not_fatal_in_strict(tmp_path):
+    r = run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ALLOW_SKIP=ALL_HEAVY)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP: dbtest (" in r.stdout and "allowed by PRCHECK_ALLOW_SKIP" in r.stdout
+    assert "SKIP*" in r.stdout and "dbtest (allowed:" in r.stdout
+
+
+def test_allow_list_is_per_name(tmp_path):
+    allow = ALL_HEAVY.replace("debugger,", "")  # debugger not allowed -> still fatal
+    r = run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ALLOW_SKIP=allow)
+    assert r.returncode == 1
+    assert "SKIPs are failures in strict mode" in r.stdout

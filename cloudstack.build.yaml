@@ -3,20 +3,21 @@
 # Always run (hard fail): zxdev unit tests (keys, symbols, ZRCP parsing, video rendering, walkthrough coverage)
 # and sdk/tools/test_tools.py.
 #
-# setup provisions the toolchains natively (scripts/ci-provision.sh: sjasmplus + z88dk + ZEsarUX built from pinned
-# sources, Chromium via playwright); verify runs with PRCHECK_STRICT=1, so a tool that failed to provision FAILS the gate
-# instead of letting heavy tests skip silently. In the agent sandbox, run `PRCHECK_FAST=1 bash scripts/ci-prcheck.sh`.
+# setup (scripts/ci-provision.sh) builds sjasmplus and ZEsarUX + zxh from pinned sources and installs Chromium via
+# playwright, all natively under third_party/ci-tools. verify runs with PRCHECK_STRICT=1: any heavy test that skips
+# because a tool failed to provision FAILS the gate. In the agent sandbox, run `PRCHECK_FAST=1 bash scripts/ci-prcheck.sh`.
 #
-# Heavy tests (tools/zxdev/tests/test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py, projects/dbtest/test.py,
-# projects/asm48/test_walkthrough.py, tests/ui/ with Playwright) run when the Jenkins image provides sjasmplus / z88dk /
-# the built ZEsarUX / Chromium. Without strict mode a missing tool prints "SKIP: <test> (<reason>)" and stays green.
-# PRCHECK_FAST=1 runs only the always-run part (agent sandbox).
+# Heavy tests (tools/zxdev/tests/test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py, projects/asm48/test_walkthrough.py,
+# tests/ui/ with Playwright) must run and pass here. projects/dbtest (C, needs z88dk) is the ONE allowed skip
+# (PRCHECK_ALLOW_SKIP=dbtest): z88dk publishes no prebuilt Linux binaries and a source build (30-100 min, needs gmp, m4, bison,
+# flex, re2c, Perl modules) does not fit the setup budget. It is reported as "SKIP* dbtest (allowed: ...)", never as PASS, and
+# runs wherever zcc is on PATH (an image with z88dk, or ZX_CI_BUILD_Z88DK=1 for a long setup). Remove the allowance once an image has it.
 #
-# No docker-cli capability: the platform cannot provide it, and the script never starts docker itself.
+# No docker-cli capability: the platform cannot provide it, and nothing here starts docker.
 stack: generic
 commands:
-  # setup also provisions the native toolchains (sjasmplus, z88dk, ZEsarUX + zxh, Chromium) via scripts/ci-provision.sh
+  # setup also provisions the native toolchains (sjasmplus, ZEsarUX + zxh, Chromium; z88dk opt-in) via scripts/ci-provision.sh
   setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache playwright httpx || true) && bash scripts/ci-provision.sh
-  verify: PRCHECK_STRICT=1 bash scripts/ci-prcheck.sh
+  verify: PRCHECK_STRICT=1 PRCHECK_ALLOW_SKIP=dbtest bash scripts/ci-prcheck.sh
 environment:
   capabilities: [python-3, cpp-toolchain]
