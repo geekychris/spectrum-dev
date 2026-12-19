@@ -3,16 +3,20 @@
 # Always run (hard fail): zxdev unit tests (keys, symbols, ZRCP parsing, video rendering, walkthrough coverage)
 # and sdk/tools/test_tools.py.
 #
+# setup provisions the toolchains natively (scripts/ci-provision.sh: sjasmplus + z88dk + ZEsarUX built from pinned
+# sources, Chromium via playwright); verify runs with PRCHECK_STRICT=1, so a tool that failed to provision FAILS the gate
+# instead of letting heavy tests skip silently. In the agent sandbox, run `PRCHECK_FAST=1 bash scripts/ci-prcheck.sh`.
+#
 # Heavy tests (tools/zxdev/tests/test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py, projects/dbtest/test.py,
 # projects/asm48/test_walkthrough.py, tests/ui/ with Playwright) run when the Jenkins image provides sjasmplus / z88dk /
-# the built ZEsarUX / Chromium. Otherwise each prints "SKIP: <test> (<reason>)" and the gate stays green; set
-# PRCHECK_STRICT=1 in Jenkins (image with the toolchains) so a missing tool fails instead of skipping silently.
+# the built ZEsarUX / Chromium. Without strict mode a missing tool prints "SKIP: <test> (<reason>)" and stays green.
 # PRCHECK_FAST=1 runs only the always-run part (agent sandbox).
 #
 # No docker-cli capability: the platform cannot provide it, and the script never starts docker itself.
 stack: generic
 commands:
-  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache playwright httpx || true)
-  verify: bash scripts/ci-prcheck.sh
+  # setup also provisions the native toolchains (sjasmplus, z88dk, ZEsarUX + zxh, Chromium) via scripts/ci-provision.sh
+  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache playwright httpx || true) && bash scripts/ci-provision.sh
+  verify: PRCHECK_STRICT=1 bash scripts/ci-prcheck.sh
 environment:
   capabilities: [python-3, cpp-toolchain]

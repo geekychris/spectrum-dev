@@ -61,5 +61,11 @@ Unit (`tools/zxdev/tests/unit`, run in CI): `test_debugger_logic.py`, `test_hwin
 Local only (need ZEsarUX + sjasmplus; wired into `./zx selftest`): `tests/test_debugger.py` (`fixtures/dbasm.asm`),
 `tests/ui/test_debugger_ui.py` (Playwright: `pip install -e tools/zxdev[ui]`, Chromium).
 
+CI (`cloudstack.build.yaml`): `setup` runs `scripts/ci-provision.sh` (native sjasmplus, z88dk and ZEsarUX+zxh built from pinned
+sources; Chromium via Playwright; no docker) and `verify` runs `PRCHECK_STRICT=1 bash scripts/ci-prcheck.sh`: unit tests, sdk tools,
+the debugger / disassembler round-trip / coverage tests, dbtest, the asm48 walkthrough replay and the Playwright UI tests. In strict
+mode a tool that did not provision turns its test's SKIP into a failure. `bin/zx-make` builds natively when docker is unusable.
+Without a toolchain (agent sandbox) tests print `SKIP: <test> (<reason>)`; `PRCHECK_FAST=1` runs only the unit part.
+
 `projects/dbtest` is the C + asm version of the same program (`-O0 -debug` through `DEBUG=1`). **It could not be built in the
 authoring environment (no z88dk), so its `test.py` is unverified**; run `./zx build dbtest && ./zx test dbtest`.

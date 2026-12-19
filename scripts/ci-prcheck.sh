@@ -3,7 +3,7 @@
 #
 #   stage 1 (always, hard fail): zxdev unit tests + sdk/tools tests
 #   stage 2 (heavy): debugger / disassembler round trip / coverage, dbtest, asm48 walkthrough replay, Playwright UI tests.
-#     Each runs only if its toolchain is present (sjasmplus or z88dk or docker; the built ZEsarUX; Playwright+Chromium),
+#     Each runs only if its toolchain is present (sjasmplus, z88dk, or a working docker daemon; the built ZEsarUX; Playwright+Chromium),
 #     otherwise it prints "SKIP: <name> (<reason>)". Nothing here needs a docker daemon or requests docker-cli.
 #
 # PRCHECK_FAST=1    stage 1 only (agent sandbox)
@@ -11,6 +11,15 @@
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 [ "${PRCHECK_NO_VENV:-0}" = "1" ] || export PATH="$PWD/.venv/bin:$PATH"
+# native toolchains installed by scripts/ci-provision.sh
+# (PRCHECK_NO_TOOLS=1 ignores them: the unit test of this script simulates a toolchain-less machine)
+TOOLS="$PWD/third_party/ci-tools"
+if [ "${PRCHECK_NO_TOOLS:-0}" != "1" ]; then
+  export PATH="$TOOLS/bin:$TOOLS/z88dk/bin:$PATH"
+  [ -d "$TOOLS/z88dk/lib/config" ] && export ZCCCFG="$TOOLS/z88dk/lib/config"
+  [ -d "$TOOLS/z88dk" ] && export Z88DK_PATH="$TOOLS/z88dk"
+fi
+export PYTHONPATH="$PWD/tools/zxdev/src${PYTHONPATH:+:$PYTHONPATH}"
 LOGDIR="${TMPDIR:-/tmp}/prcheck.$$"
 mkdir -p "$LOGDIR"
 declare -a ROWS=()
@@ -28,9 +37,11 @@ stage1() {
   if [ $? -ne 0 ]; then fail "sdk tools" "$LOGDIR/sdk.log"; else row PASS "sdk tools"; fi
 }
 
-have_asm() { command -v sjasmplus >/dev/null 2>&1 || command -v docker >/dev/null 2>&1; }
-have_c()   { command -v z88dk-zcc >/dev/null 2>&1 || command -v zcc >/dev/null 2>&1 || command -v docker >/dev/null 2>&1; }
-have_emu() { [ -x third_party/zesarux/src/zesarux ]; }
+# docker only counts when its daemon answers (pr-check has no docker-cli capability)
+have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
+have_asm() { command -v sjasmplus >/dev/null 2>&1 || have_docker; }
+have_c()   { { command -v zcc >/dev/null 2>&1 && command -v sjasmplus >/dev/null 2>&1; } || have_docker; }
+have_emu() { [ "${PRCHECK_NO_TOOLS:-0}" != "1" ] && [ -x third_party/zesarux/src/zesarux ]; }
 have_ui()  { python -c 'import playwright' >/dev/null 2>&1; }
 
 # run_heavy <name> <reason-if-missing-or-empty> <cmd...>   (reason empty = prerequisites present)
@@ -41,15 +52,17 @@ run_heavy() {
   "$@" >"$log" 2>&1
   local rc=$?
   if [ $rc -ne 0 ]; then fail "$name" "$log"; return; fi
-  # a test that skips itself prints "SKIP: ..." and exits 0; pytest -rs prints "SKIPPED"
+  # a script test that skips itself prints "SKIP: ..." and exits 0. For pytest, only "no test passed" is a SKIP:
+  # a partial skip (some tests passed) is a pass, its skips are listed in the log tail.
   local s
-  s=$(grep -E '^(SKIP: |SKIPPED )' "$log" | head -n 1)
+  s=$(grep -E '^SKIP: ' "$log" | head -n 1)
+  if [ -z "$s" ] && grep -qE '^[0-9]+ skipped' "$log" && ! grep -qE '[0-9]+ passed' "$log"; then s=$(grep -E '^SKIPPED ' "$log" | head -n 1); fi
   if [ -n "$s" ]; then SKIPPED=1; row SKIP "$name (${s#SKIP*: })"; echo "SKIP: $name (${s#SKIP*: })"
-  else row PASS "$name"; fi
+  else row PASS "$name"; grep -E '^SKIPPED ' "$log" | sed 's/^/        partial skip: /'; fi
 }
 
-reason_asm() { have_asm || echo "missing sjasmplus/docker"; }
-reason_emu() { have_emu || echo "ZEsarUX not built (scripts/build-emulator.sh)"; }
+reason_asm() { have_asm || echo "missing sjasmplus (scripts/ci-provision.sh)"; }
+reason_emu() { have_emu || echo "ZEsarUX not built (scripts/ci-provision.sh)"; }
 reason_both() { local r; r="$(reason_asm)"; [ -n "$r" ] && { echo "$r"; return; }; reason_emu; }
 
 stage1
@@ -58,7 +71,7 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   run_heavy "disasm round trip"  "$(reason_asm)"  python tools/zxdev/tests/test_disasm_roundtrip.py
   run_heavy "disasm coverage"    "$(reason_both)" python tools/zxdev/tests/test_disasm_coverage.py
 
-  r="$(reason_emu)"; [ -z "$r" ] && ! have_c && r="missing z88dk-zcc/docker"
+  r="$(reason_emu)"; [ -z "$r" ] && ! have_c && r="missing z88dk zcc (scripts/ci-provision.sh)"
   if [ -z "$r" ]; then ./zx build dbtest >"$LOGDIR/build-dbtest.log" 2>&1 || { fail "build dbtest" "$LOGDIR/build-dbtest.log"; r="build failed"; }; fi
   run_heavy "dbtest" "$r" python projects/dbtest/test.py
 

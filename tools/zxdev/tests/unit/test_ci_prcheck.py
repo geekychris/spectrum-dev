@@ -17,7 +17,7 @@ def run(tmp_path, **env):
     fake = bindir / "python"
     fake.write_text(f'#!/bin/sh\ncase "$*" in *playwright*) exit 1;; *pytest*|*test_tools*) exit 0;; esac\nexec {sys.executable} "$@"\n')
     fake.chmod(0o755)
-    e = {"PRCHECK_NO_VENV": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "HOME": str(tmp_path)}
+    e = {"PRCHECK_NO_VENV": "1", "PRCHECK_NO_TOOLS": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "HOME": str(tmp_path)}
     e.update(env)
     return subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
 
@@ -34,6 +34,7 @@ def test_missing_toolchain_skips_with_reason(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     skips = [ln for ln in r.stdout.splitlines() if ln.startswith("SKIP: ")]
     assert len(skips) >= 5
+    assert not any("docker" in s for s in skips), "docker is not a toolchain requirement"
     assert all("(" in s and s.endswith(")") for s in skips), skips
 
 
