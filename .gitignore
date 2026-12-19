@@ -10,3 +10,4 @@ __pycache__/
 /dist/
 projects/*/build-trace/
 /.pip-cache/
+zesarux_index_menu.idx
