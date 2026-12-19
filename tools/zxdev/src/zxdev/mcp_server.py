@@ -537,6 +537,64 @@ def emu_backtrace(items: int = 8) -> str:
 
 
 @server.tool()
+def emu_eval(expr: str) -> str:
+    """Evaluate an expression: registers (a bc hl ix sp pc af'), flags (fz fc ...), symbols, byte(e), word(e), *e, && || == < + - etc."""
+    return _j(_call("eval", expr=expr))
+
+
+@server.tool()
+def emu_callstack(items: int = 8) -> str:
+    """Best-effort call stack (CALL/RST return addresses on the stack, IX frame chain) with source lines."""
+    return _j(_call("callstack", items=items))
+
+
+@server.tool()
+def emu_source_at(addr: str = "pc") -> str:
+    """Source file/line/function for an address (needs a build with zcc -debug)."""
+    return _j(_call("source_at", addr=addr))
+
+
+@server.tool()
+def disasm_range(start: str = "pc", count: int = 40) -> str:
+    """Disassemble live memory (Z80, or Z80N on the Next) with labels, code/data split and xref counts."""
+    return _j(_call("disasm_range", start=start, count=count))
+
+
+@server.tool()
+def disasm_xrefs(addr: str) -> str:
+    """Cross-references to an address: call, jp, jr, read, write, ptr."""
+    return _j(_call("disasm_xrefs", addr=addr))
+
+
+@server.tool()
+def disasm_annotate(addr: str = "", label: str = "", comment: str = "", start: str = "", end: str = "",
+                    region: str = "") -> str:
+    """Save a label/comment at addr, or mark [start,end) as region=code|data|text|word|clear (projects/<p>/disasm.json)."""
+    kw = {k: v for k, v in dict(addr=addr, label=label, comment=comment, start=start, end=end,
+                                region=region).items() if v}
+    return _j(_call("disasm_annotate", **kw))
+
+
+@server.tool()
+def disasm_export(path: str = "") -> str:
+    """Export live memory as sjasmplus source (assembles back to the same bytes). Returns the text, or writes path."""
+    r = _call("disasm_export", **({"path": path} if path else {}))
+    return r["text"] if r.get("text") else _j(r)
+
+
+@server.tool()
+def walkthrough_list() -> str:
+    """Games that have a replayable walkthrough (projects/<game>/walkthrough.inputs)."""
+    return _j(_call("walkthrough_list"))
+
+
+@server.tool()
+def walkthrough_play(game: str, action: str = "play") -> str:
+    """Replay a game's walkthrough in the current session (boot the game first), or action=captions to list captions."""
+    return _j(_call("walkthrough", game=game, action=action))
+
+
+@server.tool()
 def emu_save_state(name: str) -> str:
     """Snapshot the machine (.zsf by default; plain names go to build/states/)."""
     return _j(_call("save_state", path=name))

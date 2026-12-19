@@ -342,7 +342,56 @@ async def arcade_play(request: Request):
     return ok(out)
 
 
+def safe_source(project: str, file: str, root: Path | None = None) -> Path | None:
+    """A source file for the debugger: relative to the project, the repo root or sdk/, and inside the repo."""
+    root = Path(root or ROOT).resolve()
+    if not file or "\0" in file:
+        return None
+    for base in (root / "projects" / project, root, root / "sdk", root / "sdk" / "include"):
+        try:
+            p = (base / file).resolve()
+        except (OSError, ValueError):
+            continue
+        if p.is_file() and (p == root or root in p.parents) and p.suffix.lower() in SOURCE_EXT:
+            return p
+    return None
+
+
+SOURCE_EXT = {".c", ".h", ".asm", ".s", ".inc", ".i", ".txt", ".md"}
+
+
+async def api_source(request: Request):
+    q = request.query_params
+    p = safe_source(q.get("project", ""), q.get("file", ""))
+    if p is None:
+        return err("no such source file (must be a source file inside the repo)", 404)
+    return ok({"file": q.get("file"), "path": str(p.relative_to(Path(ROOT).resolve())),
+               "lines": p.read_text(errors="replace").splitlines()})
+
+
+async def api_walkthroughs(request: Request):
+    from . import walkthrough
+    return ok({"walkthroughs": await run_in_threadpool(walkthrough.list_games, Path(ROOT))})
+
+
+async def api_walkthrough(request: Request):
+    from . import walkthrough
+    game = request.path_params["game"]
+    if "/" in game or game.startswith("."):
+        return err("bad game name", 400)
+    try:
+        ev = await run_in_threadpool(walkthrough.load, Path(ROOT) / "projects" / game)
+    except FileNotFoundError:
+        return err(f"{game} has no walkthrough", 404)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 500)
+    return ok({"game": game, "captions": walkthrough.captions(ev), "frames": walkthrough.duration(ev)})
+
+
 ROUTES = [
+    Route("/api/source", api_source),
+    Route("/api/walkthroughs", api_walkthroughs),
+    Route("/api/walkthrough/{game}", api_walkthrough),
     Route("/", index),
     Route("/arcade", arcade_page),
     Route("/api/arcade", arcade_list),

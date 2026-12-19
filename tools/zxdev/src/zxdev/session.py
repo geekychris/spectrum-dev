@@ -68,7 +68,9 @@ class Session:
     # each command: (function, help)
     def commands(self):
         e = self.emu
+        from .devtools import DevTools
         return {
+            **DevTools(e).commands(),
             "help": (lambda: {k: v[1] for k, v in sorted(self.commands().items())}, "this list"),
             "status": (lambda: {**e.status(), "session": self.info}, "machine, frame, pc, program, ports"),
             "load": (lambda path, machine=None: e.load(resolve_program(path), machine),
