@@ -340,9 +340,17 @@ class DevTools:
     def walkthrough_list(self):
         return {"walkthroughs": walkthrough.list_games(self.root)}
 
-    def walkthrough(self, game, action="captions", until_frame=None):
+    def walkthrough(self, game, action="captions", until_frame=None, frames=25):
         d = self.root / "projects" / game
         events = walkthrough.load(d)
+        if action in ("start", "advance"):
+            pl = getattr(self.emu, "_wt", None)
+            if action == "start" or pl is None or pl.game != game:
+                pl = self.emu._wt = walkthrough.Player(self.emu, events)
+                pl.game = game
+                if action == "start":
+                    return {"game": game, "captions": walkthrough.captions(events), "total": walkthrough.duration(events)}
+            return {"game": game, **pl.advance(frames)}
         if action == "captions":
             return {"game": game, "captions": walkthrough.captions(events), "frames": walkthrough.duration(events)}
         if action == "play":
@@ -382,5 +390,5 @@ class DevTools:
                                 "disasm_annotate(addr?, label?, comment?, start?, end?, region=code|data|text|word|clear)"),
             "disasm_export": (self.disasm_export, "disasm_export(path?, z80n?): sjasmplus source of live memory"),
             "walkthrough_list": (self.walkthrough_list, "walkthrough_list(): games with a walkthrough.inputs"),
-            "walkthrough": (self.walkthrough, "walkthrough(game, action=captions|play, until_frame?)"),
+            "walkthrough": (self.walkthrough, "walkthrough(game, action=captions|play|start|advance, until_frame?, frames=25): start/advance play it in steps (the DevBench page)"),
         }

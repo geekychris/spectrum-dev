@@ -510,6 +510,34 @@ async def api_walkthroughs(request: Request):
     return ok({"walkthroughs": await run_in_threadpool(walkthrough.list_games, Path(ROOT))})
 
 
+async def api_walkthrough_play(request: Request):
+    """Boot the game headless (paused) on its own program and start its script: the page then calls
+    /api/cmd/walkthrough {game, action: advance, frames} in a loop and shows the screen and captions."""
+    from . import walkthrough
+    game = request.path_params["game"]
+    if "/" in game or game.startswith("."):
+        return err("bad game name", 400)
+    d = Path(ROOT) / "projects" / game
+    try:
+        ev = await run_in_threadpool(walkthrough.load, d)
+    except FileNotFoundError:
+        return err(f"{game} has no walkthrough", 404)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 500)
+    try:
+        prog = resolve_program(game)
+    except FileNotFoundError as ex:
+        return err(f"{ex}: build it first (POST /api/projects/{game}/build)", 404)
+    try:
+        info = await run_in_threadpool(_spawn, prog, False)
+    except ProtocolError as ex:
+        return err(str(ex), 500)
+    res = await call(info["pid"], "walkthrough", {"game": game, "action": "start"})
+    if res.status_code != 200:
+        return res
+    return ok({"session": info, **json.loads(res.body), "frames": walkthrough.duration(ev)})
+
+
 async def api_walkthrough(request: Request):
     from . import walkthrough
     game = request.path_params["game"]
@@ -538,6 +566,7 @@ ROUTES = [
     Route("/api/debug/attach", api_debug_attach, methods=["POST"]),
     Route("/api/source", api_source),
     Route("/api/walkthroughs", api_walkthroughs),
+    Route("/api/walkthrough/{game}/play", api_walkthrough_play, methods=["POST"]),
     Route("/api/walkthrough/{game}", api_walkthrough),
     Route("/", index),
     Route("/arcade", arcade_page),

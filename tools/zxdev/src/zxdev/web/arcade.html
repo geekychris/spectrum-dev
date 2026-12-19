@@ -62,6 +62,12 @@ kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; border: 1px 
          display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .other .why { font-size: 12px; color: var(--muted); }
 details summary { cursor: pointer; font-weight: 600; }
+.scr { position: relative; }
+#cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: rgba(0,0,0,.72); color: #fff;
+       font-size: 14px; display: none; }
+#cap.on { display: block; }
+.wtbar { height: 4px; background: var(--line); border-radius: 2px; margin-top: 6px; }
+.wtbar i { display: block; height: 4px; background: var(--accent2); width: 0; border-radius: 2px; }
 </style>
 </head>
 <body>
@@ -70,12 +76,13 @@ details summary { cursor: pointer; font-weight: 600; }
   <input type="search" id="q" placeholder="find a game" aria-label="find a game">
   <button id="menu" title="boot NextZXOS from the SD image and open the arcade menu in a window">Open the menu</button>
   <button id="build" title="./zx arcade --image-only: build every game, the menu and the SD image">Rebuild</button>
-  <a href="/">DevBench (debugger)</a>
+  <a href="/">DevBench</a>
+  <a href="/disasm">Disassembler</a>
   <span class="status" id="msg"></span>
 </header>
 <div class="wrap">
   <section id="player" aria-label="now playing">
-    <div class="scr" id="scr" tabindex="0" title="click here, then play with the keyboard"><img id="live" alt="the running game"></div>
+    <div class="scr" id="scr" tabindex="0" title="click here, then play with the keyboard"><img id="live" alt="the running game"><div id="cap" role="status"></div></div>
     <div class="side">
       <h3 id="ptitle"></h3>
       <div class="controls" id="pcontrols"></div>
@@ -86,6 +93,7 @@ details summary { cursor: pointer; font-weight: 600; }
         <button id="pause">Pause</button><button id="reset">Restart</button>
         <button id="stopp">Stop</button><a id="dbg" href="/" target="_blank" rel="noopener">Debug it in the DevBench</a>
       </div>
+      <div class="wtbar" id="wtbar" hidden><i></i></div>
       <div class="status" id="pstat"></div>
     </div>
   </section>
@@ -137,7 +145,9 @@ function card(g) {
       <h3><span class="t"></span><span class="badge ${cls}">${label}</span></h3>
       <p class="desc"></p><div class="controls"></div><div class="note"></div><div class="problem"></div>
       <div class="row"><button class="primary here">Play here</button>
-      <button class="win">Play in a window</button></div>
+      <button class="win">Play in a window</button>
+      <button class="wt" hidden title="boot the game and replay its captioned input script">Watch walkthrough</button>
+      <a class="dbgc" target="_blank" rel="noopener" title="open the game in the source-level debugger">Debug</a></div>
     </div>`;
   picture(el, g);
   el.querySelector('.t').textContent = g.title;
@@ -145,6 +155,12 @@ function card(g) {
   el.querySelector('.controls').textContent = g.controls;
   el.querySelector('.note').textContent = g.note || (g.built ? '' : 'not built yet: Play builds it first');
   el.querySelector('.problem').textContent = g.problem || '';
+  el.querySelector('.dbgc').href = `/debug?project=${encodeURIComponent(g.project)}` + (g.ready ? `&ready=${encodeURIComponent(g.ready)}` : '');
+  if (wtSet.has(g.project)) {
+    const b = el.querySelector('.wt');
+    b.hidden = false;
+    b.onclick = e => watch(g, e.target);
+  }
   el.querySelector('.here').onclick = e => play(g, false, e.target);
   el.querySelector('.win').onclick = e => play(g, true, e.target);
   return el;
@@ -197,6 +213,28 @@ async function showFrames(id) {
     if (document.hidden) await new Promise(ok => setTimeout(ok, 500));
   }
 }
+let wtSet = new Set();
+async function watch(g, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    msg(`starting the ${g.title} walkthrough…`);
+    await stopCurrent();
+    const r = await api(`/api/walkthrough/${g.project}/play`, {});
+    startPlayer(g, {session: r.session, via: 'direct'});
+    const pid = r.session.pid, cap = $('#cap'), bar = $('#wtbar');
+    bar.hidden = false;
+    msg(`walkthrough: ${g.title}`);
+    while (cur && cur.pid === pid) {
+      const s = await api(`/api/sessions/${pid}/cmd/walkthrough`, {game: g.project, action: 'advance', frames: 10});
+      cap.textContent = s.caption || '';
+      cap.classList.toggle('on', !!s.caption);
+      bar.firstElementChild.style.width = `${Math.min(100, 100 * s.frame / Math.max(1, s.total))}%`;
+      $('#pstat').textContent = `walkthrough frame ${s.frame}/${s.total}` + (s.ok ? '' : ' · a checkpoint did not match');
+      if (s.done) { $('#pstat').textContent += ' · finished: the game is yours (click the screen)'; break; }
+    }
+  } catch (e) { msg(e.message, true); }
+  if (btn) btn.disabled = false;
+}
 async function stopCurrent() {
   if (!cur) return;
   const pid = cur.pid; cur = null;
@@ -204,6 +242,7 @@ async function stopCurrent() {
 }
 function startPlayer(g, r) {
   cur = {pid: r.session.pid, game: g};
+  $('#cap').classList.remove('on'); $('#wtbar').hidden = true;
   paused = false; $('#pause').textContent = 'Pause';
   $('#player').classList.add('on');
   $('#ptitle').textContent = g.title;
@@ -214,7 +253,7 @@ function startPlayer(g, r) {
   $('#player').scrollIntoView({behavior: 'smooth', block: 'start'});
   $('#scr').focus({preventScroll: true});
 }
-$('#stopp').onclick = async () => { await stopCurrent(); $('#player').classList.remove('on'); msg('stopped'); };
+$('#stopp').onclick = async () => { await stopCurrent(); $('#cap').classList.remove('on'); $('#wtbar').hidden = true; $('#player').classList.remove('on'); msg('stopped'); };
 $('#pause').onclick = async () => {
   if (!cur) return;
   paused = !paused;
@@ -249,6 +288,7 @@ function filter() {
 }
 async function load() {
   try {
+    try { wtSet = new Set((await api('/api/walkthroughs')).walkthroughs.map(w => w.game)); } catch { wtSet = new Set(); }
     const a = await api('/api/arcade');
     all = a.games; others = a.others;
     const box = $('#games');

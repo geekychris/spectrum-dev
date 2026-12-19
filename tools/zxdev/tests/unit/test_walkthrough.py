@@ -68,4 +68,65 @@ def test_list_games(tmp_path):
     g.mkdir(parents=True)
     (g / "walkthrough.inputs").write_text(SCRIPT)
     (tmp_path / "projects" / "none").mkdir()
-    assert wt.list_games(tmp_path) == [{"game": "demo", "has_doc": False, "frames": 50}]
+    assert wt.list_games(tmp_path) == [{"game": "demo", "title": "demo", "has_doc": False, "has_gif": False, "frames": 50}]
+
+
+def test_expect_and_dump_roundtrip():
+    text = '{"frame": 5, "expect": "game: ready"}\n{"frame": 9, "checkpoint": "a", "screen_hash": "x", "caption": "c"}\n'
+    ev = wt.parse(text)
+    assert ev[0].expect == "game: ready"
+    assert wt.dump(ev, "head\nline2").splitlines()[:2] == ["# head", "# line2"]
+    assert wt.parse(wt.dump(ev)) == ev
+
+    class E(FakeEmu):
+        def __init__(self, logtxt):
+            super().__init__()
+            self.logtxt = logtxt
+
+        def log_text(self): return self.logtxt
+    assert wt.play(E("xx game: ready"), ev[:1])["ok"]
+    r = wt.play(E("nothing"), ev[:1])
+    assert not r["ok"] and r["expects"] == [{"text": "game: ready", "frame": 5, "ok": False}]
+
+
+def test_unhashed_checkpoints_only_for_recording(tmp_path):
+    text = '{"frame": 5, "checkpoint": "a"}\n'
+    with pytest.raises(wt.WalkthroughError):
+        wt.parse(text)
+    ev = wt.parse(text, allow_unhashed=True)
+
+    class Shots(FakeEmu):
+        def screenshot(self, path, border=True, scale=1):
+            path.write_bytes(b"png")
+    em = Shots("h1")
+    wt.record_pass(em, ev, tmp_path / "shots")
+    assert ev[0].screen_hash == "h1" and (tmp_path / "shots" / "wt_a.png").exists()
+    assert wt.parse(wt.dump(ev))[0].screen_hash == "h1"
+
+
+def test_record_gif(tmp_path):
+    from PIL import Image
+
+    class G(FakeEmu):
+        def screenshot(self):
+            return Image.new("RGB", (8, 8), (len(self.calls) % 255, 0, 0))
+    ev = wt.parse('{"frame": 4, "action": "press", "keys": "A"}\n')
+    em = G()
+    r = wt.record_gif(em, ev, tmp_path / "x" / "w.gif", start=0, frames=12, every=4)
+    assert r["pictures"] == 4 and (tmp_path / "x" / "w.gif").exists()
+    assert ("press", "A") in em.calls
+
+
+def test_player_steps_and_reports():
+    ev = wt.parse('{"frame": 10, "action": "press", "keys": "A", "caption": "go"}\n'
+                  '{"frame": 30, "checkpoint": "c", "screen_hash": "abc"}\n{"frame": 30, "expect": "x"}\n')
+
+    class E(FakeEmu):
+        def log_text(self): return "x"
+    em = E()
+    pl = wt.Player(em, ev)
+    a = pl.advance(20)
+    assert a == {"frame": 20, "caption": "go", "done": False, "total": 30, "ok": True}
+    assert ("press", "A") in em.calls
+    b = pl.advance(20)
+    assert b["done"] and b["ok"] and pl.checkpoints[0]["name"] == "c" and pl.expects[0]["ok"]

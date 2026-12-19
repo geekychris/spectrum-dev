@@ -179,6 +179,31 @@ def cmd_replay(a) -> int:
     return 0 if r["ok"] else 1
 
 
+def cmd_walkthrough(a) -> int:
+    from . import walkthrough as wt, walkthrough_run as wr
+    if a.scaffold:
+        for f in wr.scaffold(a.game) or ["(everything exists already)"]:
+            print(f)
+        return 0
+    if a.record:
+        r = wr.record(a.game, gif_from=a.gif_from)
+        print(f"recorded {', '.join(r['checkpoints']) or 'no checkpoints'}; GIF {r['gif']['bytes'] // 1024} KiB")
+        return 0
+    if a.check:
+        r = wr.check(a.game)
+        for i, run in enumerate(r["runs"], 1):
+            print(f"run {i}: {'ok' if run.get('ok') else 'FAILED ' + run.get('error', '')}")
+        print("identical" if r["identical"] else "RUNS DIFFER")
+        return 0 if r["ok"] else 1
+    ev = wt.load(wr.game_dir(a.game))
+    res = wr.play_once(a.game, ev, on_caption=lambda f, t: print(f"[{f:5d}] {t}"))
+    for c in res["checkpoints"]:
+        print(f"checkpoint {c['name']:12} {'ok' if c['ok'] else 'MISMATCH ' + c['got']}")
+    for x in res["expects"]:
+        print(f"expect {x['text']!r}: {'ok' if x['ok'] else 'NOT SEEN'}")
+    return 0 if res["ok"] else 1
+
+
 def cmd_ctl(a) -> int:
     from .control import ProtocolError, SessionClient, list_sessions
     port = a.port
@@ -337,6 +362,13 @@ def main(argv=None) -> int:
     p.add_argument("--list", action="store_true", help="list the registered games")
     p.add_argument("--zoom", type=int)
 
+    p = sub.add_parser("walkthrough", help="play, check, record or scaffold a game's captioned input script")
+    p.add_argument("game")
+    p.add_argument("--check", action="store_true", help="play twice (own process each) and compare")
+    p.add_argument("--record", action="store_true", help="fill checkpoint hashes, write screenshots + GIF")
+    p.add_argument("--scaffold", action="store_true", help="write WALKTHROUGH.md + script skeleton from arcade.json")
+    p.add_argument("--gif-from", type=int, help="first frame of the GIF (default: the first input)")
+
     p = sub.add_parser("devbench")
     p.add_argument("--port", type=int, default=3580)
     p.add_argument("--host", default="127.0.0.1")
@@ -361,7 +393,8 @@ def main(argv=None) -> int:
         return 0
     return {"test": cmd_test, "log": cmd_log, "shot": cmd_shot, "ctl": cmd_ctl,
             "video": cmd_video, "replay": cmd_replay, "record": cmd_record,
-            "sessions": cmd_sessions, "symbols": cmd_symbols}[a.cmd](a)
+            "sessions": cmd_sessions, "symbols": cmd_symbols,
+            "walkthrough": cmd_walkthrough}[a.cmd](a)
 
 
 if __name__ == "__main__":
