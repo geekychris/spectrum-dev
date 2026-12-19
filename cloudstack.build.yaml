@@ -1,15 +1,12 @@
-# Jenkins pr-check gate: the host side of the repo only.
-#
-# Run here: zxdev unit tests (keys, symbols, ZRCP parsing, video rendering) and
-# sdk/tools/test_tools.py (SDK tools, music reproducibility, host-compiled fix16 C model).
-#
-# NOT run in CI (need Docker / z88dk / sjasmplus / ZEsarUX, none available in pr-check pods):
-#   ./zx selftest toolchain steps, tools/zxdev/tests/test_features.py, test_remote.py,
-#   test_template.py, test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py,
-#   tests/ui/ (Playwright), every projects/*/test.py and test_walkthrough.py (emulator-driven).
+# Jenkins pr-check gate. scripts/ci-prcheck.sh runs, in strict mode (ZX_CI_STRICT=1: a skip is a failure):
+#   zxdev unit tests, sdk/tools/test_tools.py, then (needs Docker or z88dk+sjasmplus, a C compiler, SDL2
+#   headers, network for Chromium) the toolchain image, the patched ZEsarUX build, builds of dbtest, asm48,
+#   hello48, sdktestnext, tools/zxdev/tests/test_debugger.py, test_disasm_roundtrip.py (dbasm, asm48 and
+#   the C programs), test_disasm_coverage.py, projects/dbtest/test.py, the asm48 walkthrough replay and
+#   tests/ui (Playwright). PRCHECK_FAST=1 limits it to the host unit tests.
 stack: generic
 commands:
   setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy
-  verify: export PATH="$PWD/.venv/bin:$PATH" && python -m pytest -q tools/zxdev/tests/unit -c tools/zxdev/pyproject.toml --rootdir tools/zxdev && python sdk/tools/test_tools.py
+  verify: ./scripts/ci-prcheck.sh
 environment:
-  capabilities: [python-3, cpp-toolchain]
+  capabilities: [python-3, cpp-toolchain, docker]

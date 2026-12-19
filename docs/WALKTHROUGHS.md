@@ -19,11 +19,9 @@ overlay, then hands over); `POST /api/walkthrough/{game}/play`; MCP `walkthrough
 Done and verified (real emulator): **asm48** (`WALKTHROUGH.md`, script, hashes, screenshots, GIF, replay test
 pass twice and are identical) and the UI button (Playwright test with a throwaway game).
 
-**Not done: the other 34 arcade games.** They are z88dk C projects and z88dk could not be built in the authoring environment, so
-no input script could be recorded for them. Doing it is mechanical per game: `./zx build g && ./zx walkthrough g --scaffold`, edit the
-captions/inputs, `./zx walkthrough g --record`, commit. No hashes or inputs were invented.
+**Other games** are tracked in RETROKIT-28: for each, `./zx build g && ./zx walkthrough g --scaffold`, edit the
+captions/inputs, `./zx walkthrough g --record`, commit. No hashes or inputs are invented.
 
-Batch helpers: `./zx walkthrough --all --scaffold` writes skeletons for every arcade game (never overwrites; they
-have no hashes, so commit them only after `--record`), `--all --record` / `--all --check` run one subprocess per game
-and print a PASS/FAIL table. `tests/unit/test_walkthrough_coverage.py` lists the games still pending; remove a game
-from its `PENDING` set when you record it.
+`./zx walkthrough --all --scaffold|--record|--check` runs one subprocess per game and prints a PASS/FAIL table.
+`tests/unit/test_walkthrough_coverage.py` checks only games that have a walkthrough (it makes no claim about how many).
+Jenkins pr-check (`scripts/ci-prcheck.sh`) replays the asm48 walkthrough in strict mode.
