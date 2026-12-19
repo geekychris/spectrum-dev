@@ -27,6 +27,14 @@ def ln(text):
     return next(i for i, s in enumerate(SRC, 1) if text in s)
 
 
+from zxdev.emu import emulator_binary  # noqa: E402
+if not emulator_binary().exists():
+    print("SKIP: dbtest (emulator not built: scripts/build-emulator.sh)")
+    sys.exit(0)
+if not TAP.exists():
+    print("SKIP: dbtest (not built: ./zx build dbtest needs z88dk or docker)")
+    sys.exit(0)
+
 dbg = DebugInfo.load(TAP.with_suffix(".map"))
 check("map has C line info (built with -debug)", bool(dbg) and any(f.endswith("main.c") for f in dbg.files))
 check("fib is a function with lines", dbg.fn_of(dbg.addrs_of("main.c", ln("return fib(n - 1)"))[0]) == "_fib"

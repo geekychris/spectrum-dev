@@ -1,15 +1,18 @@
-# Jenkins pr-check gate: the host side of the repo only.
+# Jenkins pr-check gate. verify = scripts/ci-prcheck.sh.
 #
-# Run here: zxdev unit tests (keys, symbols, ZRCP parsing, video rendering) and
-# sdk/tools/test_tools.py (SDK tools, music reproducibility, host-compiled fix16 C model).
+# Always run (hard fail): zxdev unit tests (keys, symbols, ZRCP parsing, video rendering, walkthrough coverage)
+# and sdk/tools/test_tools.py.
 #
-# NOT run in CI (need Docker / z88dk / sjasmplus / ZEsarUX, none available in pr-check pods):
-#   ./zx selftest toolchain steps, tools/zxdev/tests/test_features.py, test_remote.py,
-#   test_template.py, test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py,
-#   tests/ui/ (Playwright), every projects/*/test.py and test_walkthrough.py (emulator-driven).
+# Heavy tests (tools/zxdev/tests/test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py, projects/dbtest/test.py,
+# projects/asm48/test_walkthrough.py, tests/ui/ with Playwright) run when the Jenkins image provides sjasmplus / z88dk /
+# the built ZEsarUX / Chromium. Otherwise each prints "SKIP: <test> (<reason>)" and the gate stays green; set
+# PRCHECK_STRICT=1 in Jenkins (image with the toolchains) so a missing tool fails instead of skipping silently.
+# PRCHECK_FAST=1 runs only the always-run part (agent sandbox).
+#
+# No docker-cli capability: the platform cannot provide it, and the script never starts docker itself.
 stack: generic
 commands:
-  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy
-  verify: export PATH="$PWD/.venv/bin:$PATH" && python -m pytest -q tools/zxdev/tests/unit -c tools/zxdev/pyproject.toml --rootdir tools/zxdev && python sdk/tools/test_tools.py
+  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache playwright httpx || true)
+  verify: bash scripts/ci-prcheck.sh
 environment:
   capabilities: [python-3, cpp-toolchain]

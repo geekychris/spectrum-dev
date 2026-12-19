@@ -1,0 +1,53 @@
+"""scripts/ci-prcheck.sh: fast mode passes, toolchain-less heavy tests SKIP with a reason, strict mode fails on SKIP."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[4]
+SCRIPT = ROOT / "scripts" / "ci-prcheck.sh"
+
+
+def run(tmp_path, **env):
+    # stage 1 is stubbed with a fake `python` so this test does not recurse into the unit suite
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    fake = bindir / "python"
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *playwright*) exit 1;; *pytest*|*test_tools*) exit 0;; esac\nexec {sys.executable} "$@"\n')
+    fake.chmod(0o755)
+    e = {"PRCHECK_NO_VENV": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "HOME": str(tmp_path)}
+    e.update(env)
+    return subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(not SCRIPT.exists(), reason="script missing")
+def test_fast_mode_passes(tmp_path):
+    r = run(tmp_path, PRCHECK_FAST="1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP" not in r.stdout
+
+
+def test_missing_toolchain_skips_with_reason(tmp_path):
+    r = run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    skips = [ln for ln in r.stdout.splitlines() if ln.startswith("SKIP: ")]
+    assert len(skips) >= 5
+    assert all("(" in s and s.endswith(")") for s in skips), skips
+
+
+def test_strict_turns_skip_into_failure(tmp_path):
+    r = run(tmp_path, PRCHECK_STRICT="1")
+    assert r.returncode == 1
+    assert "strict" in r.stdout
+
+
+def test_failing_stage1_fails(tmp_path):
+    r = run(tmp_path, PRCHECK_FAST="1")
+    assert r.returncode == 0
+    bindir = tmp_path / "bin"
+    (bindir / "python").write_text("#!/bin/sh\nexit 1\n")
+    e = {"PRCHECK_NO_VENV": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "PRCHECK_FAST": "1"}
+    r = subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
+    assert r.returncode == 1

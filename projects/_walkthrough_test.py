@@ -14,6 +14,15 @@ sys.path.insert(0, str(ROOT / "tools" / "zxdev" / "src"))
 def main(game: str) -> int:
     from zxdev import walkthrough as wt, walkthrough_run as wr
     d = wr.game_dir(game, ROOT)
+    from zxdev.emu import emulator_binary
+    if not emulator_binary().exists():
+        print(f"SKIP: {game} walkthrough (emulator not built: scripts/build-emulator.sh)")
+        return 0
+    try:
+        wr._program(game)
+    except Exception as ex:     # noqa: BLE001 - any "not built" error is a skip with its message
+        print(f"SKIP: {game} walkthrough (not built: {ex})")
+        return 0
     ev = wt.load(d)
     if not any(e.checkpoint for e in ev) or not any(e.expect for e in ev):
         print(f"FAIL: {game}: the script needs at least one `expect` and one checkpoint")
