@@ -332,8 +332,12 @@ class DevTools:
         lst, _, _ = self._listing(z80n)
         text = disasm.export_sjasmplus(lst, Path(self.emu.program or "").name)
         if path:
-            p = Path(path)
-            p = p if p.is_absolute() else self.root / p
+            from .disasm_service import SourceError, confine_build_path
+            try:
+                p = confine_build_path(self.root, path)
+            except SourceError as ex:
+                raise EmulatorError(str(ex)) from None
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text)
         return {"path": str(path) if path else None, "lines": text.count("\n"), "text": text if not path else None}
 
@@ -388,7 +392,7 @@ class DevTools:
             "disasm_xrefs": (self.disasm_xrefs, "disasm_xrefs(addr): who calls/jumps/reads/writes it"),
             "disasm_annotate": (self.disasm_annotate,
                                 "disasm_annotate(addr?, label?, comment?, start?, end?, region=code|data|text|word|clear)"),
-            "disasm_export": (self.disasm_export, "disasm_export(path?, z80n?): sjasmplus source of live memory"),
+            "disasm_export": (self.disasm_export, "disasm_export(path?, z80n?): sjasmplus source of live memory; path is relative to build/"),
             "walkthrough_list": (self.walkthrough_list, "walkthrough_list(): games with a walkthrough.inputs"),
             "walkthrough": (self.walkthrough, "walkthrough(game, action=captions|play|start|advance, until_frame?, frames=25): start/advance play it in steps (the DevBench page)"),
         }

@@ -33,3 +33,10 @@ the command falls back to cpu-step sampling and says `trace_quality: sampled`.
 
 Data that looks like code is only caught when no path reaches it; computed jumps need coverage to be seen; a `defm`/`db`
 line is capped at 128 bytes (an sjasmplus limit) so long text is split.
+
+## Where files are written (security)
+
+`disasm_export(path=...)` (session command and MCP tool) writes only under the repo's `build/` directory: `path`
+is relative to it, absolute paths, `..` escapes and symlinks leaving `build/` are refused. Annotations are only
+written to `projects/<project>/disasm.json`; a project name is a single path component (no `/`, no leading `.`),
+checked for live sessions too. `GET /api/disasm/export` returns the text and writes nothing.

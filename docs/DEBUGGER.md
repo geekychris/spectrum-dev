@@ -69,3 +69,12 @@ Without a toolchain (agent sandbox) tests print `SKIP: <test> (<reason>)`; `PRCH
 
 `projects/dbtest` is the C + asm version of the same program (`-O0 -debug` through `DEBUG=1`). **It could not be built in the
 authoring environment (no z88dk), so its `test.py` is unverified**; run `./zx build dbtest && ./zx test dbtest`.
+
+## DevBench HTTP guards
+
+The REST API is reachable from any page the user's browser opens, so it is locked down: session commands that
+change state (everything except a read-only allowlist, `READONLY_CMDS` in `devbench.py`) answer `405` to GET and
+need POST; a non-GET `/api/*` request whose `Origin` is present and is not `http://127.0.0.1:<port>` /
+`http://localhost:<port>` gets `403`; a `Host` header that is not one of those (DNS rebinding) gets `403` for every
+request. Requests with no `Origin` (curl, MCP clients, the CLI) are unaffected. An explicit `--host` is added to
+the allowed hosts.

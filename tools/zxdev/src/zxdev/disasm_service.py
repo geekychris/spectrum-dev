@@ -20,9 +20,28 @@ class SourceError(ValueError):
     pass
 
 
-def project_image(root: Path, project: str) -> Path:
-    if not project or "/" in project or project.startswith("."):
+def check_project(project) -> str:
+    """a project name is one path component under projects/ (no separators, no leading dot)"""
+    if (not isinstance(project, str) or not project or "/" in project or "\\" in project
+            or "\0" in project or project.startswith(".")):
         raise SourceError("bad project name")
+    return project
+
+
+def confine_build_path(root: Path, path) -> Path:
+    """where an export may be written: a relative path that resolves inside <root>/build/ (symlinks followed);
+    absolute paths and .. escapes are refused"""
+    if not isinstance(path, str) or not path or "\0" in path or Path(path).is_absolute():
+        raise SourceError("path must be relative to the repo's build/ directory")
+    base = (Path(root) / "build").resolve()
+    p = (base / path).resolve()
+    if p == base or base not in p.parents:
+        raise SourceError("path must stay inside the repo's build/ directory")
+    return p
+
+
+def project_image(root: Path, project: str) -> Path:
+    check_project(project)
     d = Path(root) / "projects" / project / "build"
     c = [p for e in IMAGE_EXT for p in d.glob(f"*{e}")]
     if not c:
@@ -49,7 +68,12 @@ def symbols_for(image: Path) -> dict[str, int]:
 
 def ann_path(root: Path, image: Path | None, project: str | None) -> Path | None:
     if project:
-        return Path(root) / "projects" / project / "disasm.json"
+        check_project(project)
+        base = (Path(root) / "projects").resolve()
+        p = (base / project / "disasm.json").resolve()
+        if base not in p.parents:
+            raise SourceError("annotation path escapes projects/")
+        return p
     if image is not None:
         return image.with_name(image.name + ".disasm.json")
     return None
@@ -68,7 +92,7 @@ def build(root, spec: dict, live=None) -> dict:
         d = live()
         img = disasm.Image.flat(0, bytes.fromhex(d["hex"]))
         prog = Path(d["program"]) if d.get("program") else None
-        project = spec.get("project") or _project_of(prog)
+        project = check_project(spec["project"]) if spec.get("project") else _project_of(prog)
         sha = _file_sha(prog) or ann_mod.image_sha1(img.blob())
         syms = symbols_for(prog) if prog else {}
         entries = [d["pc"]]

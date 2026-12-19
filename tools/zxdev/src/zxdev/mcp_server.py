@@ -685,14 +685,17 @@ def disasm_annotate(addr: str = "", label: str = "", comment: str = "", start: s
 @server.tool()
 def disasm_export(path: str = "", project: str = "", file: str = "", load: str = "") -> str:
     """Export as sjasmplus source (assembles back to the same bytes): live memory, or project=/file= without a session.
-    Returns the text, or writes path."""
+    Returns the text, or writes path (relative to the repo's build/ directory; absolute or .. paths are refused)."""
     if project or file:
         from . import disasm as dis, disasm_service as ds
         b = ds.build(repo_root(), _offline(project, file, load))
         text = dis.export_sjasmplus(b["listing"], b["meta"]["source"])
         if path:
-            from pathlib import Path
-            p = Path(path) if Path(path).is_absolute() else repo_root() / path
+            try:
+                p = ds.confine_build_path(repo_root(), path)
+            except ds.SourceError as ex:
+                raise ValueError(str(ex)) from None
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text)
             return _j({"path": str(p), "lines": text.count("\n")})
         return text

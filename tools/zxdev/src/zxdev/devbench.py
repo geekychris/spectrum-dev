@@ -353,12 +353,26 @@ async def select(request: Request):
     return ok({"selected": pid})
 
 
+# Session commands that only read state. GET is a "simple" cross-site request (an <img> can fire it), so every
+# other command must be sent as POST; the bundled pages already POST. An allowlist, so a new command is
+# refused on GET until someone decides it is read-only.
+READONLY_CMDS = frozenset({
+    "help", "status", "position", "input_log", "screen_hash", "memory_map", "log", "log_cursor", "regs",
+    "read_mem", "find_mem", "disasm", "symbols", "addr2sym", "breakpoints", "backtrace",
+    "mem_view", "debug_state", "hw_inspect", "memdump", "eval", "callstack", "source_at",
+    "disasm_range", "disasm_xrefs", "rewind_status", "walkthrough_list",
+})
+
+
 async def run_cmd(request: Request):
+    command = request.path_params["command"]
+    if request.method != "POST" and command not in READONLY_CMDS:
+        return err(f"{command!r} changes state: use POST", 405)
     try:
         a = await args_of(request)
     except (ValueError, json.JSONDecodeError) as ex:
         return err(str(ex), 400)
-    return await call(request.path_params.get("pid"), request.path_params["command"], a)
+    return await call(request.path_params.get("pid"), command, a)
 
 
 async def screen_png(request: Request):
@@ -589,11 +603,40 @@ ROUTES = [
 ]
 
 
-def make_app():
+class GuardMiddleware:
+    """A web page the user visits must not drive the DevBench: refuse non-GET /api/* requests whose Origin is
+    present and not this server's own, and any request whose Host is not this server (DNS rebinding). The allowed
+    values come from the configured port, never from the request. No Origin (curl, MCP clients) passes."""
+
+    def __init__(self, app, port: int = 3580, host: str = "127.0.0.1"):
+        self.app = app
+        self.hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+        if host not in ("0.0.0.0", "::", ""):    # an explicit --host is the operator's choice
+            self.hosts.add(f"{host}:{port}" if ":" not in host else f"[{host}]:{port}")
+        self.origins = {f"http://{h}" for h in self.hosts}
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+            origin = h.get("origin")
+            bad = None
+            if h.get("host", "").lower() not in self.hosts:
+                bad = "bad Host header"
+            elif (origin is not None and scope["method"] not in ("GET", "HEAD", "OPTIONS")
+                  and scope["path"].startswith("/api/") and origin not in self.origins):
+                bad = "cross-origin request refused"
+            if bad:
+                await err(bad, 403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def make_app(port: int = 3580, host: str = "127.0.0.1"):
     """Our REST routes on the MCP server's Starlette app (keeps its lifespan for /mcp)."""
     from .mcp_server import server as mcp
     app = mcp.streamable_http_app(streamable_http_path="/mcp")
     app.router.routes[0:0] = ROUTES
+    app.add_middleware(GuardMiddleware, port=port, host=host)
     return app
 
 
@@ -605,4 +648,4 @@ def main(port: int = 3580, host: str = "127.0.0.1", open_browser: bool = False):
     if open_browser:     # --open lands on the arcade; its header links back to the DevBench
         page = f"{url}arcade"
         threading.Timer(1.0, lambda: os.system(f"open {page} >/dev/null 2>&1 || xdg-open {page} >/dev/null 2>&1")).start()
-    uvicorn.run(make_app(), host=host, port=port, log_level="warning")
+    uvicorn.run(make_app(port, host), host=host, port=port, log_level="warning")
