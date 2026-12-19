@@ -41,6 +41,7 @@
  *   zxh-hash on|off|clear|now|status|get [since]
  *                              per-frame FNV-1a hash of the rendered frame,
  *                              "FRAME HASH" lines (get)
+ *   zxh-cov on|off|clear|status|dump|ring [N]   executed-instruction bitmap + last 4096 PCs
  *   zxh-help                   this list
  *
  * GPL-3.0-or-later, like ZEsarUX.
@@ -261,9 +262,66 @@ static void zxh_rec_add(const unsigned char *st)
     zxh_rec_len++;
 }
 
+/* ---- execution coverage (zxh-cov): which addresses executed an instruction, and the last PCs.
+   Fed from the per-instruction hook below. The disassembler uses it to tell code from data. ---- */
+
+#define ZXH_COV_RING 4096
+static int zxh_cov_on = 0;
+static unsigned char zxh_cov_bits[8192];
+static unsigned short zxh_cov_ring[ZXH_COV_RING];
+static unsigned long zxh_cov_n = 0;      /* instructions seen since the last clear */
+
+static void zxh_cov_hit(unsigned short pc)
+{
+    zxh_cov_bits[pc >> 3] |= (unsigned char)(1u << (pc & 7));
+    zxh_cov_ring[zxh_cov_n % ZXH_COV_RING] = pc;
+    zxh_cov_n++;
+}
+
+static void zxh_cmd_cov(int sock, int argc, char **argv)
+{
+    const char *sub = argc >= 1 ? argv[0] : "status";
+    if (!strcmp(sub, "on")) { zxh_cov_on = 1; escribir_socket(sock, "cov=on"); }
+    else if (!strcmp(sub, "off")) { zxh_cov_on = 0; escribir_socket(sock, "cov=off"); }
+    else if (!strcmp(sub, "clear")) {
+        memset(zxh_cov_bits, 0, sizeof(zxh_cov_bits));
+        zxh_cov_n = 0;
+        escribir_socket(sock, "cov=cleared");
+    }
+    else if (!strcmp(sub, "status")) {
+        long i, bytes = 0;
+        for (i = 0; i < 65536; i++) if (zxh_cov_bits[i >> 3] & (1u << (i & 7))) bytes++;
+        escribir_socket_format(sock, "cov=%s instructions=%lu addresses=%ld ring=%d",
+                               zxh_cov_on ? "on" : "off", zxh_cov_n, bytes, ZXH_COV_RING);
+    }
+    else if (!strcmp(sub, "dump")) {
+        /* executed instruction starts as "START-END" hex runs, one per line */
+        long a = 0;
+        while (a < 65536) {
+            if (zxh_cov_bits[a >> 3] & (1u << (a & 7))) {
+                long b = a;
+                while (b + 1 < 65536 && (zxh_cov_bits[(b + 1) >> 3] & (1u << ((b + 1) & 7)))) b++;
+                escribir_socket_format(sock, "%04lx-%04lx\n", a, b);
+                a = b + 1;
+            } else a++;
+        }
+        escribir_socket(sock, "end");
+    }
+    else if (!strcmp(sub, "ring")) {
+        /* the last N PCs, oldest first, as hex words on one line */
+        long n = argc >= 2 ? atol(argv[1]) : ZXH_COV_RING, i, total = zxh_cov_n < ZXH_COV_RING ? (long)zxh_cov_n : ZXH_COV_RING;
+        if (n > total) n = total;
+        for (i = n; i > 0; i--)
+            escribir_socket_format(sock, "%04x ", zxh_cov_ring[(zxh_cov_n - i) % ZXH_COV_RING]);
+        escribir_socket(sock, "");
+    }
+    else escribir_socket(sock, "ERROR. zxh-cov on|off|clear|status|dump|ring [N]");
+}
+
 void zxh_input_poll(void)
 {
     unsigned char st[ZXH_IN_STATE];
+    if (zxh_cov_on) zxh_cov_hit((unsigned short)reg_pc);
     if (!zxh_rec_on) return;
     zxh_input_state(st);
     if (memcmp(st, zxh_rec_last, ZXH_IN_STATE)) {
@@ -645,6 +703,7 @@ void zxh_remote_command(int sock, char *command, char *params)
         }
         escribir_socket_format(sock, "b0=%02x b1=%02x", zxh_extkeys[0], zxh_extkeys[1]);
     }
+    else if (!strcmp(command, "zxh-cov")) zxh_cmd_cov(sock, argc, argv);
     else if (!strcmp(command, "zxh-help")) {
         escribir_socket(sock,
             "zxh-status\n"
@@ -658,7 +717,8 @@ void zxh_remote_command(int sock, char *command, char *params)
             "zxh-input-set HEX24\n"
             "zxh-sync [ram]\n"
             "zxh-tstates [T SCANLINE DRAWLINE]\n"
-            "zxh-hash on|off|clear|now|status|get [since]\n");
+            "zxh-hash on|off|clear|now|status|get [since]\n"
+            "zxh-cov on|off|clear|status|dump|ring [N]\n");
     }
     else {
         escribir_socket(sock, "ERROR. unknown zxh command (zxh-help)");

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import annotations as ann_mod
-from . import disasm, hwinspect, walkthrough
+from . import disasm, disasm_service, hwinspect, walkthrough
 from .debugger import Debugger, EmuMachine
 from .callstack import build_callstack, ix_frames
 from .dbginfo import DebugInfo
@@ -198,21 +198,108 @@ class DevTools:
             return {"machine": e.machine, **hwinspect.inspect_next(e._reg, sprites, turbo)}
         return hwinspect.inspect_spectrum(e._cmd("get-io-ports"), e.machine)
 
+    def reset_coverage(self):
+        """the program changed (load/reset): earlier traces describe other code"""
+        c = getattr(self.emu, "_cov", None)
+        if c is not None:
+            c.update(pcs=set(), edges=set(), quality=None)
+        try:
+            self.emu._cmd("zxh-cov clear")
+        except Exception:
+            pass
+
     def invalidate_rewind(self):
         d = getattr(self.emu, "_dbgr", None)
         if d is not None:
             d.invalidate()
 
+    # -- execution trace (zxh-cov) ---------------------------------------
+    def _cov(self) -> dict:
+        c = getattr(self.emu, "_cov", None)
+        if c is None:
+            c = self.emu._cov = {"pcs": set(), "edges": set(), "quality": None, "instructions": 0}
+        return c
+
+    def _cov_take(self) -> dict:
+        e, c = self.emu, self._cov()
+        ranges = e._cmd("zxh-cov dump")
+        for ln in ranges.split():
+            if "-" in ln and ln != "end":
+                a, b = ln.split("-")
+                for pc in range(int(a, 16), int(b, 16) + 1):
+                    c["pcs"].add(pc)
+        ring = [int(w, 16) for w in e._cmd("zxh-cov ring 4096").split()]
+        c["edges"] |= disasm.indirect_edges(ring, lambda a: e.read_mem(a, 1)[0], e.machine == "next")
+        c["quality"] = "exact"
+        return c
+
+    def _cov_sample(self, steps: int) -> dict:
+        """fallback for an emulator without zxh-cov: PCs from cpu-step (slow, flagged sampled)"""
+        e, c = self.emu, self._cov()
+        with e.held():
+            for _ in range(int(steps)):
+                out = e._cmd("cpu-step")
+                c["pcs"].add(int(out.split()[0].split("=")[1], 16))
+        c["quality"] = "sampled"
+        return c
+
+    def coverage(self, action="status", frames=300, steps=20000):
+        """coverage(action=capture|start|stop|take|clear|status, frames=300): which addresses executed.
+        capture = clear, record `frames` frames, take. Needs the emulator built with zxh-cov
+        (scripts/build-emulator.sh); without it `capture` samples `steps` instructions (trace_quality: sampled)."""
+        e, c = self.emu, self._cov()
+        try:
+            have = e._cmd("zxh-cov status").startswith("cov=")
+        except Exception:                   # ZrcpError: unknown zxh command (an old emulator build)
+            have = False
+        if action == "clear":
+            c.update(pcs=set(), edges=set(), quality=None)
+            if have:
+                e._cmd("zxh-cov clear")
+        elif action == "capture":
+            if have:
+                e._cmd("zxh-cov clear")
+                e._cmd("zxh-cov on")
+                try:
+                    e.run(int(frames))
+                finally:
+                    e._cmd("zxh-cov off")
+                self._cov_take()
+            else:
+                self._cov_sample(steps)
+        elif action in ("start", "stop", "take"):
+            if not have:
+                raise EmulatorError("this emulator build has no zxh-cov: rebuild it (scripts/build-emulator.sh)")
+            if action == "start":
+                e._cmd("zxh-cov on")
+            elif action == "stop":
+                e._cmd("zxh-cov off")
+            else:
+                self._cov_take()
+        elif action != "status":
+            raise ValueError("action: capture|start|stop|take|clear|status")
+        return {"addresses": len(c["pcs"]), "edges": len(c["edges"]), "trace_quality": c["quality"],
+                "emulator_has_zxh_cov": have}
+
+    def memdump(self):
+        e = self.emu
+        c = self._cov()
+        return {"hex": e.read_mem(0, 0x10000).hex(), "machine": e.machine, "z80n": e.machine == "next",
+                "program": e.program, "pc": e.regs()["PC"], "trace": sorted(c["pcs"]),
+                "edges": sorted(c["edges"]), "trace_quality": c["quality"]}
+
     def _listing(self, z80n=None, trace=()):
         e = self.emu
         ap = self._ann_path()
         img = self._image()
-        sha = ann_mod.image_sha1(img.blob())
+        sha = disasm_service._file_sha(e.program) or ann_mod.image_sha1(img.blob())
         an = ann_mod.load(ap, sha) if ap else ann_mod.Annotations()
         z = e.machine == "next" if z80n is None else z80n
         syms = {n: a for n, a in e.symbols.addr.items() if a <= 0xFFFF and not n.startswith(("l_", "i_", "__"))}
         pc = e.regs()["PC"]
-        return disasm.analyze(img, entries=[pc], ann=an, symbols=syms, z80n=z), an, sha
+        c = self._cov()
+        return disasm.analyze(img, entries=[pc], ann=an, symbols=syms, z80n=z, trace=c["pcs"],
+                              trace_edges=c["edges"]), an, sha
 
     def disasm_range(self, start="pc", count=40, z80n=None):
         lst, _, _ = self._listing(z80n)
@@ -284,6 +371,8 @@ class DevTools:
             "rewind": (self.rewind, "rewind(unit=frame|instruction, count=1): go back in time (deterministic replay)"),
             "rewind_status": (self.rewind_status, "rewind_status()"),
             "hw_inspect": (self.hw_inspect, "hw_inspect(): ULA/border, 128K paging, AY registers; Next: MMU, Layer 2, sprites, copper, turbo"),
+            "coverage": (self.coverage, "coverage(action=capture|start|stop|take|clear|status, frames=300): executed-instruction trace (zxh-cov) for the disassembler"),
+            "memdump": (self.memdump, "memdump(): the 64K CPU view as hex (+ machine, program, pc)"),
             "eval": (self.eval, "eval(expr): expression over regs/flags/symbols/byte()/word(), e.g. 'a == 3 && byte(score) > 10'"),
             "callstack": (self.callstack, "callstack(items=8): best-effort frames from SP (+ IX chain) with source lines"),
             "source_at": (self.source_at, "source_at(addr=pc): file/line/function from the map's debug info (zcc -debug)"),

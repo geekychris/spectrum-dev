@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZX Disassembler</title>
+<link rel="stylesheet" href="/web/debugger.css">
+<link rel="stylesheet" href="/web/disasm.css">
+</head>
+<body>
+<header>
+  <h1><span></span>ZX Disassembler</h1>
+  <a href="/">DevBench</a><a href="/arcade">Arcade</a><a id="dbglink" href="/debug">Debugger</a>
+  <select id="projects" title="project (its newest build)"></select>
+  <label title="disassemble the running session's memory (with its execution trace)"><input type="checkbox" id="live"> live</label>
+  <input id="file" placeholder="file: build/x.nex" style="width:170px" title="a .sna .tap .nex or raw .bin inside the repo">
+  <input id="load" placeholder="load addr (.bin)" style="width:110px">
+  <input type="file" id="upload" title="upload an image to disassemble" style="max-width:170px">
+  <label><input type="checkbox" id="z80n"> Z80N</label>
+  <button id="open" class="primary">Open</button>
+  <span class="sep"></span>
+  <input id="goto" placeholder="go to addr / label" style="width:130px"><button id="gobtn">Go</button>
+  <button id="capture" title="run the live session 300 frames and record which instructions execute">Capture trace</button>
+  <a id="export" href="#" download>Export .asm</a>
+  <span class="status" id="msg"></span>
+</header>
+<main class="dmain">
+  <section class="listing">
+    <h2><span id="meta" class="status"></span></h2>
+    <div id="scroller" class="scroller" tabindex="0"><div id="spacer"><div id="rows"></div></div></div>
+  </section>
+  <section class="side">
+    <h2>Selected <span id="selinfo" class="status"></span></h2>
+    <div class="row">
+      <button id="blabel">Label</button><button id="bcomment">Comment</button>
+      <select id="region"><option value="">region…</option><option>code</option><option>data</option><option>text</option><option>word</option><option>clear</option></select>
+      <input id="rend" placeholder="end addr" style="width:90px"><button id="bregion">Mark</button>
+      <button id="bbreak" title="live: breakpoint at this address">Breakpoint</button>
+      <a id="dbghere" href="/debug" target="_blank">Debug here</a>
+    </div>
+    <h2>Cross references</h2>
+    <div id="xrefs"></div>
+  </section>
+</main>
+<script src="/web/disasm.js"></script>
+</body>
+</html>

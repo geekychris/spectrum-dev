@@ -63,6 +63,9 @@ MUTATORS = frozenset({"write_mem", "set_reg", "press", "hold", "release", "type"
                       "record_input", "arcade_play"})
 
 
+RESETTERS = frozenset({"load", "reset", "reload", "power_cycle", "reboot", "machine", "arcade_play"})
+
+
 class Session:
     def __init__(self, emu: Emulator, info: dict):
         self.emu = emu
@@ -247,6 +250,9 @@ class Session:
                 if cmd in MUTATORS:      # the host changed the machine: rewind snapshots no longer replay
                     from .devtools import DevTools
                     DevTools(self.emu).invalidate_rewind()
+                if cmd in RESETTERS:
+                    from .devtools import DevTools
+                    DevTools(self.emu).reset_coverage()
                 return res
             finally:
                 # keep the registry current (a window session restarts ZEsarUX to switch machines)

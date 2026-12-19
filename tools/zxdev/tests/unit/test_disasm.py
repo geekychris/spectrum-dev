@@ -88,3 +88,24 @@ def test_lines_shape():
     ln = l.lines()[0]
     assert ln["addr"] == 0x8000 and ln["bytes"] == "3E 05" and ln["text"] == "ld a,$05"
     assert ln["xrefs"] == 1 and ln["label"] == "L_8000"
+
+
+def test_code_after_halt_is_found():
+    """HALT resumes at the next instruction (after the interrupt): the walk must not stop there"""
+    img = Image.flat(0x8000, bytes.fromhex("76 3c c9"))      # halt / inc a / ret
+    l = analyze(img, entries=[0x8000])
+    assert [it.kind for it in l.items] == ["code", "code", "code"]
+
+
+def test_speculative_symbol_walk_is_discarded_for_data():
+    """a symbol on zero-filled data must not turn it into NOPs; a symbol on real code still counts"""
+    img = Image.flat(0x8000, bytes.fromhex("3e01c9") + bytes(40))
+    l = analyze(img, entries=[], symbols={"routine": 0x8000, "table": 0x8003})
+    kinds = {it.addr: it.kind for it in l.items}
+    assert kinds[0x8000] == "code" and kinds[0x8003] == "db"
+
+
+def test_no_instruction_wraps_past_ffff():
+    img = Image({0xFFFE: bytes([0xC3, 0x00])})                # jp with its operand beyond the 64K end
+    l = analyze(img, entries=[0xFFFE])
+    assert all(it.kind != "code" for it in l.items)

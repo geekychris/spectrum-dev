@@ -8,6 +8,7 @@ that assembles back to the same bytes.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .annotations import Annotations
@@ -97,7 +98,8 @@ class Listing:
             out.append({"addr": it.addr, "label": self.labels.get(it.addr), "kind": it.kind,
                         "bytes": it.data.hex(" ").upper(), "text": self.item_text(it),
                         "comment": self.comments.get(it.addr), "source": it.source,
-                        "xrefs": len(self.xrefs.get(it.addr, []))})
+                        "xrefs": len(self.xrefs.get(it.addr, [])),
+                        "target": it.instr.target if it.instr and it.instr.target is not None else None})
         return out
 
     def item_text(self, it: Item) -> str:
@@ -118,11 +120,15 @@ def _printable(b: int) -> bool:
     return 0x20 <= b < 0x7F and b not in (0x22, 0x5C)
 
 
+_SYM_OK = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
+
+
 def analyze(image: Image, entries=(), trace=(), ann: Annotations | None = None, symbols: dict | None = None,
             z80n: bool = False, trace_edges=(), rst_vectors: bool = True) -> Listing:
     """symbols: {name: addr} from the program map. trace: executed instruction start addresses.
     trace_edges: (from, to, 'call'|'jump') indirect transfers seen in the trace."""
     ann = ann or Annotations()
+    symbols = {n: a for n, a in (symbols or {}).items() if _SYM_OK.match(n)}   # macro locals like 0>loop are not names
     owner: dict[int, int] = {}          # byte address -> start of the item owning it
     code: dict[int, tuple[Instr, str]] = {}
     manual_data: dict[int, str] = {}    # byte -> region type (data/text/word)
@@ -145,24 +151,54 @@ def analyze(image: Image, entries=(), trace=(), ann: Annotations | None = None, 
             forced_code.append(r)
     dec = lambda a: decode(image.read, a, z80n)
 
-    def walk(start: int, src: str, lo=0, hi=0x10000):
-        work = [start]
+    def walk(start: int, src: str, lo=0, hi=0x10000, speculative=False) -> bool:
+        """Recursive descent from start. A speculative walk (from a symbol that might be data) is kept
+        only if every path ends cleanly (RET/JP/JR, or joins known code): bytes that do not decode,
+        overlaps, running off the image or into a long run of 00s throw the whole walk away."""
+        work, claimed, ok = [start], [], True
         while work:
             a = work.pop()
-            while lo <= a < hi and image.present(a) and a not in code:
+            nops = 0
+            while True:
+                if not (lo <= a < hi and image.present(a)):
+                    ok = ok and a in code            # ran off the image: only fine if it joins known code
+                    break
+                if a in code:
+                    break
                 if a in owner:
+                    ok = False
                     break
                 ins = dec(a)
-                if ins.is_db or not claim(ins, src):
+                if ins.is_db or a + ins.length > 0x10000 or not claim(ins, src):
+                    ok = False
+                    break
+                claimed.append(ins.addr)
+                nops = nops + 1 if ins.data == b"\x00" else 0
+                if nops >= 16:                       # 00 00 00 ...: padding or data, not code
+                    for _ in range(nops):
+                        k = claimed.pop()
+                        for i in range(code[k][0].length):
+                            owner.pop(k + i, None)
+                        del code[k]
+                    ok = ok and not speculative
                     break
                 if ins.flow in ("jp", "jr", "call", "djnz", "rst") and ins.target is not None:
                     if src != "trace" and image.present(ins.target):
                         work.append(ins.target)
-                if ins.flow in ("ret", "halt") and not ins.cond:
+                    elif speculative and ins.flow in ("jp", "jr", "djnz") and not image.present(ins.target):
+                        ok = False
+                if ins.flow == "ret" and not ins.cond:      # HALT resumes at the next instruction
                     break
                 if ins.flow in ("jp", "jr", "jpind") and not ins.cond:
                     break
                 a += ins.length
+        if speculative and not ok:
+            for k in claimed:
+                if k in code:
+                    for i in range(code[k][0].length):
+                        owner.pop(k + i, None)
+                    del code[k]
+        return ok
 
     for r in forced_code:
         walk(r["start"], "manual", r["start"], r["end"])
@@ -171,12 +207,14 @@ def analyze(image: Image, entries=(), trace=(), ann: Annotations | None = None, 
             ins = dec(pc)
             if not ins.is_db:
                 claim(ins, "trace")
-    heads = list(entries) + list(ann.entries) + [v for k, v in (symbols or {}).items() if image.present(v)]
+    for h in sorted(set(list(entries) + list(ann.entries))):
+        walk(h, "static")
+    weak = [v for k, v in (symbols or {}).items() if image.present(v)]
     if rst_vectors:
-        heads += [v for v in range(0, 0x40, 8) if image.present(v)]
-    for h in sorted(set(heads)):
-        if not any(r["type"] == "code" for r in ann.regions if r["start"] <= h < r["end"]) or True:
-            walk(h, "static")
+        weak += [v for v in range(0, 0x40, 8) if image.present(v)]
+    for h in sorted(set(weak)):                    # symbols may label data: only keep what decodes cleanly
+        if h not in code and h not in owner:
+            walk(h, "static", speculative=True)
 
     # ---- data items -----------------------------------------------------
     items: list[Item] = []
@@ -242,9 +280,10 @@ def _emit_data(items, image, a, b, rt, split):
     while a < b:
         if rt in ("data", "text"):
             n = a
-            while n < b and _printable(image.read(n)) and (n == a or n not in split):
-                n += 1
-            if n - a >= 4 or (rt == "text" and n > a):
+            while n < b and n - a < 64 and _printable(image.read(n)) and (n == a or n not in split):
+                n += 1                       # (sjasmplus allows 128 bytes per DEFM line)
+            varied = len({image.read(i) for i in range(a, n)}) >= 3     # 8888888 is fill, not text
+            if (n - a >= 4 and varied) or (rt == "text" and n > a):
                 items.append(Item(a, "text", bytes(image.read(i) for i in range(a, n))))
                 a = n
                 continue
@@ -278,3 +317,13 @@ def export_sjasmplus(lst: Listing, title: str = "") -> str:
         out.append(f"    {lst.item_text(it)}" + (f"    ; {cm}" if cm else ""))
         prev_end = it.addr + len(it.data)
     return "\n".join(out) + "\n"
+
+
+def indirect_edges(ring, read, z80n: bool = False) -> set:
+    """(from, to, 'jump') for JP (HL)/(IX)/(IY) taken in a PC trace (consecutive PCs, oldest first)"""
+    out = set()
+    for p, q in zip(ring, ring[1:]):
+        ins = decode(read, p, z80n)
+        if ins.flow == "jpind" and q != (p + ins.length) & 0xFFFF:
+            out.add((p, q, "jump"))
+    return out

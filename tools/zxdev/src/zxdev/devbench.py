@@ -180,6 +180,96 @@ async def api_debug_attach(request: Request):
     return await call(info["pid"], "debug_state", {})
 
 
+def _spec(a: dict) -> dict:
+    return {"project": a.get("project") or None, "file": a.get("file") or None, "load": a.get("load"),
+            "live": a.get("live") in (True, "true", "1", 1), "z80n": (None if a.get("z80n") in (None, "") else a.get("z80n") in (True, "true", "1", 1))}
+
+
+async def _disasm(request: Request, fn):
+    from . import disasm_service as ds
+    try:
+        a = await args_of(request)
+    except (ValueError, json.JSONDecodeError) as ex:
+        return err(str(ex), 400)
+    spec = _spec(a)
+    pid = a.get("pid")
+
+    def live():
+        return bench.call(pid, "memdump", {})
+    try:
+        return ok(await run_in_threadpool(fn, ds, spec, a, live if spec["live"] else None))
+    except ds.SourceError as ex:
+        return err(str(ex), 404)
+    except (LookupError, ProtocolError) as ex:
+        return err(str(ex), 400)
+    except OSError as ex:
+        return err(str(ex), 502)
+
+
+async def disasm_page(request: Request):
+    return FileResponse(WEB / "disasm.html")
+
+
+async def api_disasm_range(request: Request):
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        w = ds.window(b["listing"], int(a.get("offset", 0)), int(a.get("count", 400)),
+                      None if a.get("start") in (None, "") else int(str(a["start"]), 0))
+        return {**w, "meta": b["meta"]}
+    return await _disasm(request, fn)
+
+
+async def api_disasm_xrefs(request: Request):
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        ad = int(str(a["addr"]), 0)
+        lst = b["listing"]
+        return {"addr": ad, "label": lst.labels.get(ad), "xrefs": lst.xrefs.get(ad, [])}
+    return await _disasm(request, fn)
+
+
+async def api_disasm_annotate(request: Request):
+    def fn(ds, spec, a, live):
+        return ds.annotate(ROOT, spec, a, live)
+    return await _disasm(request, fn)
+
+
+async def api_disasm_export(request: Request):
+    from . import disasm as dis
+    holder = {}
+
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        holder["name"] = Path(b["meta"]["source"]).stem or "export"
+        return {"text": dis.export_sjasmplus(b["listing"], b["meta"]["source"])}
+    res = await _disasm(request, fn)
+    if res.status_code != 200:
+        return res
+    text = json.loads(res.body)["text"]
+    return Response(text, media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{holder["name"]}.asm"'})
+
+
+async def api_disasm_coverage(request: Request):
+    a = await args_of(request)
+    args = {k: v for k, v in a.items() if k in ("action", "frames", "steps")}
+    return await call(a.get("pid"), "coverage", args)
+
+
+async def api_disasm_upload(request: Request):
+    """POST raw bytes (?name=game.sna): saved under build/disasm-uploads/ and usable as file="""
+    name = Path(request.query_params.get("name", "")).name
+    if not name.lower().endswith((".sna", ".tap", ".nex", ".bin")):
+        return err("name must end in .sna .tap .nex or .bin", 400)
+    data = await request.body()
+    if not data or len(data) > 8 * 1024 * 1024:
+        return err("empty or over 8 MiB", 400)
+    d = Path(ROOT) / "build" / "disasm-uploads"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_bytes(data)
+    return ok({"file": f"build/disasm-uploads/{name}", "bytes": len(data)})
+
+
 async def health(request: Request):
     return ok({"ok": True, "sessions": len(list_sessions()), "root": str(ROOT)})
 
@@ -436,6 +526,13 @@ async def api_walkthrough(request: Request):
 
 ROUTES = [
     Route("/debug", debug_page),
+    Route("/disasm", disasm_page),
+    Route("/api/disasm/range", api_disasm_range),
+    Route("/api/disasm/xrefs", api_disasm_xrefs),
+    Route("/api/disasm/annotate", api_disasm_annotate, methods=["POST"]),
+    Route("/api/disasm/export", api_disasm_export),
+    Route("/api/disasm/coverage", api_disasm_coverage, methods=["POST"]),
+    Route("/api/disasm/upload", api_disasm_upload, methods=["POST"]),
     Route("/web/{name}", web_asset),
     Route("/api/debug/state", api_debug_state),
     Route("/api/debug/attach", api_debug_attach, methods=["POST"]),
