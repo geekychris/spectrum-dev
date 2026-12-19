@@ -6,6 +6,8 @@ you record it; the test also fails if a PENDING game turns out complete, so the 
 """
 from pathlib import Path
 
+import pytest
+
 from zxdev import walkthrough_run as wr
 
 ROOT = Path(__file__).resolve().parents[4] / "projects"
@@ -23,9 +25,12 @@ def test_games_found():
     assert len(wr.arcade_games(ROOT.parent)) == 35
 
 
-def test_every_game_has_a_walkthrough_or_is_pending():
-    missing = [g for g in wr.arcade_games(ROOT.parent) if g not in PENDING and not _complete(g)]
-    assert not missing, f"incomplete walkthrough: {missing}"
+@pytest.mark.parametrize("game", wr.arcade_games(ROOT.parent))
+def test_game_has_walkthrough(game):
+    """One result per game. Pending games SKIP (visible in the summary), they do not pass."""
+    if game in PENDING:
+        pytest.skip(f"{game}: walkthrough not recorded yet (needs the Docker toolchain + emulator)")
+    assert _complete(game), f"incomplete walkthrough: {game}"
 
 
 def test_pending_list_only_shrinks():
