@@ -1,0 +1,55 @@
+:root {
+  --bg: #f4f4f1; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #d9d9d2;
+  --accent: #d7262a; --accent2: #0a5bd7; --ok: #1f8a3b; --cur: #fff3b0; --bp: #d7262a;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151514; --panel: #1f1f1d; --ink: #ecece6; --muted: #9a9a92; --line: #33332f;
+          --accent: #ff5a4e; --accent2: #5aa0ff; --ok: #4cc46b; --cur: #4a4420; --bp: #ff5a4e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 14px;
+         border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 16px; margin: 0 10px 0 0; }
+header h1 span { display: inline-block; width: 46px; height: 10px; margin-right: 8px; vertical-align: middle;
+  background: linear-gradient(90deg, #d7262a 0 25%, #f2c418 25% 50%, #2aa84a 50% 75%, #1b8ad8 75%); }
+header a { color: var(--accent2); text-decoration: none; }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 14px; }
+@media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
+section.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+button, select, input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--bg); color: var(--ink); }
+button { cursor: pointer; } button:hover { border-color: var(--accent2); }
+button.primary { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+button:disabled { opacity: .5; cursor: default; }
+input.wide { flex: 1; min-width: 120px; }
+pre { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
+  padding: 6px; margin: 0; overflow: auto; max-height: 240px; white-space: pre; }
+.status { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.err { color: var(--accent); }
+.screen { width: 100%; max-width: 560px; image-rendering: pixelated; background: #000; border-radius: 4px; display: block; aspect-ratio: 352/304; }
+.source { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
+  max-height: 420px; overflow: auto; }
+.source .ln { display: flex; white-space: pre; cursor: default; }
+.source .ln:hover { background: color-mix(in srgb, var(--accent2) 10%, transparent); }
+.source .gut { width: 52px; flex: none; text-align: right; padding: 0 6px 0 0; color: var(--muted); cursor: pointer; user-select: none; }
+.source .gut::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: transparent; }
+.source .ln.bp .gut::before { background: var(--bp); }
+.source .ln.cur { background: var(--cur); }
+.source .ln.sel { outline: 1px solid var(--accent2); outline-offset: -1px; }
+.source .code { padding-left: 4px; flex: 1; }
+.mem { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px; overflow: auto; max-height: 260px; }
+.mem .r { display: flex; gap: 10px; white-space: pre; }
+.mem .a { color: var(--accent2); } .mem .s { color: var(--muted); }
+.flags span { display: inline-block; min-width: 22px; text-align: center; margin: 3px 3px 0 0; padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.flags span.on { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+#watches .w, #bplist .w { display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 12px; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+#watches .w b, #bplist .w b { flex: 1; font-weight: normal; }
+#watches .w button, #bplist .w button { padding: 0 6px; }
+section h2 .status, section h2 select, section h2 input { text-transform: none; letter-spacing: 0; }

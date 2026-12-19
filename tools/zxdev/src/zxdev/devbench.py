@@ -134,6 +134,52 @@ async def index(request: Request):
     return FileResponse(WEB / "index.html")
 
 
+async def debug_page(request: Request):
+    return FileResponse(WEB / "debugger.html")
+
+
+async def web_asset(request: Request):
+    """debugger.js / debugger.css / disasm.js ...: only files that sit in web/"""
+    name = request.path_params["name"]
+    if "/" in name or name.startswith(".") or not name.endswith((".js", ".css")) or not (WEB / name).is_file():
+        return err("not found", 404)
+    return FileResponse(WEB / name)
+
+
+async def api_debug_state(request: Request):
+    return await call(None, "debug_state", {})
+
+
+async def api_debug_attach(request: Request):
+    """Boot a paused session on the project (or reuse the newest one running it) and run to its
+    ready log line: {"project", "ready"?, "fresh"?}. Returns the debugger state."""
+    a = await args_of(request)
+    project = a.get("program") or a.get("project")
+    if not project:
+        return err("project is required", 400)
+    try:
+        prog = resolve_program(project)
+    except FileNotFoundError as ex:
+        return err(str(ex), 404)
+    ss = [s for s in list_sessions() if s.get("program") == prog and not s.get("window")]
+    if ss and not a.get("fresh"):
+        pid = ss[-1]["pid"]
+        bench.selected = pid
+        res = await call(pid, "debug_state", {})
+        return res
+
+    def spawn():
+        return _spawn(prog, False)
+    try:
+        info = await run_in_threadpool(spawn)
+    except ProtocolError as ex:
+        return err(str(ex), 500)
+    ready = a.get("ready")
+    if ready:
+        await call(info["pid"], "run_until", {"text": ready, "max_frames": 3000})
+    return await call(info["pid"], "debug_state", {})
+
+
 async def health(request: Request):
     return ok({"ok": True, "sessions": len(list_sessions()), "root": str(ROOT)})
 
@@ -389,6 +435,10 @@ async def api_walkthrough(request: Request):
 
 
 ROUTES = [
+    Route("/debug", debug_page),
+    Route("/web/{name}", web_asset),
+    Route("/api/debug/state", api_debug_state),
+    Route("/api/debug/attach", api_debug_attach, methods=["POST"]),
     Route("/api/source", api_source),
     Route("/api/walkthroughs", api_walkthroughs),
     Route("/api/walkthrough/{game}", api_walkthrough),

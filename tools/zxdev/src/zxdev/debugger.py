@@ -29,6 +29,7 @@ from pathlib import Path
 
 from .callstack import build_callstack, ix_frames
 from .dbginfo import DebugInfo
+from .emu import EmulatorError
 from .expr import Context, ExprError, evaluate
 from .z80tables import decode
 
@@ -41,7 +42,7 @@ FRAME_TSTATES = {"48k": 69888, "16k": 69888, "128k": 70908, "plus2": 70908, "plu
 FLAG_BITS = (("S", 0x80), ("Z", 0x40), ("H", 0x10), ("P", 0x04), ("N", 0x02), ("C", 0x01))
 
 
-class DebugError(RuntimeError):
+class DebugError(EmulatorError):
     pass
 
 
@@ -212,6 +213,20 @@ class Debugger:
             self._step1(r["PC"], r["SP"])
         return self._go(max_frames)
 
+    def run_frames(self, n: int) -> dict:
+        """advance n frames in rewind-sized chunks (a snapshot every 5 frames); stops at a breakpoint
+        like the plain run command and returns its result shape"""
+        left, total, res = int(n), 0, {}
+        self._rewind_tick(force=True)
+        while left > 0:
+            res = self.m.go(min(left, REWIND_EVERY))
+            total += res.get("frames", 0)
+            left -= max(1, res.get("frames", 1))
+            if res["reason"] == "break":
+                break
+            self._rewind_tick()
+        return {**res, "frames": total}
+
     def stepi(self) -> dict:
         self._rewind_tick()
         r = self.m.regs()
@@ -368,6 +383,9 @@ class Debugger:
         regs = {k: v for k, v in r.items() if isinstance(v, int)}
         stack = build_callstack(regs, self.rd, lambda a: self.m.name_of(a) or "", self.dbg.fn_of, 12,
                                 self.dbg.line_str)
+        # words below SP that look like a return address but call into nothing we know (ROM data,
+        # stale stack) are noise once the program has symbols
+        stack = [f for f in stack if "call" not in f or f["symbol"] or not self.dbg.funcs]
         ln = self.dbg.line_at(r["PC"])
         return {
             "regs": r, "flags": self.flags(r.get("AF", 0) & 0xFF),
@@ -375,7 +393,8 @@ class Debugger:
             "source": {"file": ln[0], "line": ln[1], "function": self.dbg.fn_of(r["PC"])} if ln else None,
             "callstack": stack, "ix_frames": ix_frames(r.get("IX", 0), self.rd, lambda a: self.m.name_of(a) or ""),
             "watches": self.watch_values(),
-            "breakpoints": [{k: v for k, v in b.items() if k != "id"} for b in self.bps.values()],
+            "breakpoints": [{**{k: v for k, v in b.items() if k != "id"}, "src": self.dbg.line_str(b["addr"])}
+                            for b in self.bps.values()],
             "watchpoints": [dict(w) for w in self.wps],
             "last_stop": self.last_stop,
             "rewind": self.rewind_status(),
@@ -553,6 +572,8 @@ class EmuMachine:
 
     def load(self, path):
         self.e.load_state(path)
+        if self.e._bps or self.e._watches:       # a snapshot load leaves breakpoints switched off
+            self.e._enable_breakpoints()
 
     def name_of(self, a):
         return self.e.symbols.name_of(a)

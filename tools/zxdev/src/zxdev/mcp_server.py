@@ -537,6 +537,90 @@ def emu_backtrace(items: int = 8) -> str:
 
 
 @server.tool()
+def emu_step_out() -> str:
+    """Run to the return address of the current function (recursion-safe: SP is checked)."""
+    return _j(_call("step_out"))
+
+
+@server.tool()
+def emu_step_line(mode: str = "over") -> str:
+    """Step to the next source line: mode=over (steps over calls) or into. Needs line info (zcc -debug / sjasmplus --sld)."""
+    return _j(_call("step_line", mode=mode))
+
+
+@server.tool()
+def emu_run_to_addr(addr: str) -> str:
+    """Run to an address or symbol (temporary breakpoint)."""
+    return _j(_call("run_to_addr", addr=addr))
+
+
+@server.tool()
+def emu_break_line(file: str, line: int, condition: str = "") -> str:
+    """Breakpoint at file:line (needs line info); optional host-side condition like 'a == 3 && byte(score) > 10'."""
+    return _j(_call("break_line", file=file, line=line, condition=condition or None))
+
+
+@server.tool()
+def emu_break_if(addr: str, condition: str = "") -> str:
+    """Breakpoint at addr that only stops when the expression is true (it auto-resumes otherwise)."""
+    return _j(_call("break_if", addr=addr, condition=condition or None))
+
+
+@server.tool()
+def emu_watch_ex(addr: str, length: int = 1, kind: str = "w", value: str = "") -> str:
+    """Watchpoint (kind r|w|rw) that stops only when the byte equals value, if given."""
+    return _j(_call("watch_ex", addr=addr, length=length, kind=kind, value=value or None))
+
+
+@server.tool()
+def emu_watch_expr(expr: str) -> str:
+    """Add a watch expression; its value is in emu_debug_state at every stop."""
+    return _j(_call("watch_expr", expr=expr))
+
+
+@server.tool()
+def emu_unwatch_expr(expr: str = "") -> str:
+    """Remove a watch expression (all when empty)."""
+    return _j(_call("unwatch_expr", expr=expr or None))
+
+
+@server.tool()
+def emu_debug_state() -> str:
+    """Registers, flags, current source line, call stack, watches, breakpoints, last stop and rewind status."""
+    return _j(_call("debug_state"))
+
+
+@server.tool()
+def emu_resume_debug(max_frames: int = 500) -> str:
+    """Run until a breakpoint/watchpoint (conditions and value filters auto-resume); returns the stop record."""
+    return _j(_call("dbg_resume", max_frames=max_frames))
+
+
+@server.tool()
+def emu_hw_inspect() -> str:
+    """Hardware state: ULA border, 128K paging, AY registers; on the Next MMU slots, Layer 2, sprites, copper, turbo."""
+    return _j(_call("hw_inspect"))
+
+
+@server.tool()
+def emu_rewind_enable(on: bool = True) -> str:
+    """Record snapshots (every 5 frames, 120 max) so emu_rewind can step back in time."""
+    return _j(_call("rewind_enable", on=on))
+
+
+@server.tool()
+def emu_rewind(unit: str = "frame", count: int = 1) -> str:
+    """Go back N frames or instructions (unit=frame|instruction) by loading a snapshot and replaying."""
+    return _j(_call("rewind", unit=unit, count=count))
+
+
+@server.tool()
+def emu_rewind_status() -> str:
+    """Rewind ring: enabled, snapshots, oldest/newest frame."""
+    return _j(_call("rewind_status"))
+
+
+@server.tool()
 def emu_eval(expr: str) -> str:
     """Evaluate an expression: registers (a bc hl ix sp pc af'), flags (fz fc ...), symbols, byte(e), word(e), *e, && || == < + - etc."""
     return _j(_call("eval", expr=expr))

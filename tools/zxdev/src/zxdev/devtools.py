@@ -126,6 +126,36 @@ class DevTools:
     def break_if(self, addr, condition=None):
         return self._debugger().break_at(self.emu.addr(addr), condition)
 
+    def break_clear(self, addr=None):
+        d = self._debugger()
+        d.clear_break(None if addr is None else self.emu.addr(addr))
+        return {"breakpoints": len(d.bps)}
+
+    def unwatch_ex(self, addr=None):
+        d = self._debugger()
+        d.unwatch(None if addr is None else self.emu.addr(addr))
+        return {"watchpoints": len(d.wps)}
+
+    def run_to_line(self, file, line):
+        addrs = self._dbg().addrs_of(file, int(line))
+        if not addrs:
+            raise ValueError(f"no code at {file}:{line}")
+        return self._debugger().run_to(addrs[0])
+
+    def mem_view(self, addr="pc", length=256):
+        """rows of 16 bytes with the symbol each row starts in (the debugger's memory viewer)"""
+        e = self.emu
+        a = e.addr(addr)
+        n = max(16, min(int(length), 1024))
+        data = e.read_mem(a, min(n, 0x10000 - a))
+        rows = []
+        for i in range(0, len(data), 16):
+            c = data[i:i + 16]
+            rows.append({"addr": a + i, "hex": c.hex(" "), "bytes": list(c),
+                         "ascii": "".join(chr(b) if 32 <= b < 127 else "." for b in c),
+                         "symbol": e.symbols.name_of(a + i)})
+        return {"addr": a, "symbol": e.symbols.name_of(a), "rows": rows}
+
     def watch_ex(self, addr, length=1, kind="w", value=None):
         if isinstance(value, str):
             value = self.emu.addr(value)
@@ -242,6 +272,10 @@ class DevTools:
             "run_to_addr": (self.run_to_addr, "run_to_addr(addr): temporary breakpoint and run"),
             "break_line": (self.break_line, "break_line(file, line, condition?): breakpoint at a source line"),
             "break_if": (self.break_if, "break_if(addr, condition?): breakpoint with a host-side expression, e.g. 'a == 3'"),
+            "break_clear": (self.break_clear, "break_clear(addr?): remove a debugger breakpoint (all without addr)"),
+            "unwatch_ex": (self.unwatch_ex, "unwatch_ex(addr?): remove a watchpoint (all without addr)"),
+            "run_to_line": (self.run_to_line, "run_to_line(file, line): run to a source line (run to cursor)"),
+            "mem_view": (self.mem_view, "mem_view(addr=pc, length=256): 16-byte rows with the symbol each starts in"),
             "watch_ex": (self.watch_ex, "watch_ex(addr, length=1, kind=w|r|rw, value?): watchpoint with an optional value filter"),
             "watch_expr": (self.watch_expr, "watch_expr(expr): evaluated at every stop (debug_state)"),
             "unwatch_expr": (self.unwatch_expr, "unwatch_expr(expr?)"),

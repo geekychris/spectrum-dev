@@ -4,9 +4,7 @@ a counter global, `dbtest: ready` on the log.
 
     python tools/zxdev/tests/test_debugger.py
 """
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -14,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "zxdev" / "src"))
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dbfixture  # noqa: E402
 from zxdev.devtools import DevTools  # noqa: E402
 from zxdev.emu import Emulator, emulator_binary  # noqa: E402
 
@@ -33,25 +33,6 @@ def skip(why):
     sys.exit(0)
 
 
-def build_fixture() -> Path:
-    out = TMP / "build"
-    out.mkdir()
-    args = ["--nologo", "--fullpath", f"-I{ROOT / 'sdk' / 'include'}", "--sym=build/dbasm.sym",
-            "--sld=build/dbasm.sld", "--lst=build/dbasm.lst", str(FIX)]
-    if shutil.which("sjasmplus"):
-        cmd = ["sjasmplus", *args]
-    elif shutil.which("docker"):
-        cmd = ["docker", "run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-v", f"{ROOT}:{ROOT}",
-               "-v", f"{TMP}:{TMP}", "-w", str(TMP), "zx-dev-toolchain:1", "sjasmplus", *args]
-    else:
-        skip("no sjasmplus or docker")
-    r = subprocess.run(cmd, cwd=TMP, capture_output=True, text=True)
-    if r.returncode:
-        print(r.stdout + r.stderr)
-        sys.exit(1)
-    return out / "dbasm.sna"
-
-
 def line_of(st):
     return (st.get("line") or "").rsplit(":", 1)[-1]
 
@@ -62,7 +43,9 @@ def a_reg(t):
 
 if not emulator_binary().exists():
     skip("emulator not built: scripts/build-emulator.sh")
-SNA = build_fixture()
+SNA = dbfixture.build(TMP)
+if SNA is None:
+    skip("no sjasmplus or docker")
 src = FIX.read_text().splitlines()
 
 

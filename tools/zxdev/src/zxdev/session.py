@@ -110,7 +110,7 @@ class Session:
                         "machine(name): 48k 128k plus2 plus2a plus3 pentagon next"),
             "pause": (lambda: (e.pause(), e.status())[1], "stop free-running"),
             "resume": (lambda turbo=False: (e.resume(turbo), e.status())[1], "resume(turbo=false): free-run"),
-            "run": (lambda frames=1: e.run(frames), "run(frames): advance N frames (stops at breakpoints)"),
+            "run": (self._run_frames, "run(frames): advance N frames (stops at breakpoints; records rewind snapshots when on)"),
             "run_until": (lambda text, max_frames=3000, since=None: {
                 "found": e.run_until(text, max_frames, since), **e.last_run},
                 "run_until(text, max_frames=3000, since?): run until the guest log contains text"),
@@ -165,6 +165,12 @@ class Session:
                             "choose the game (project, title or short name) and run to its title"),
             "quit": (self._quit, "stop the session and the emulator"),
         }
+
+    def _run_frames(self, frames=1):
+        d = getattr(self.emu, "_dbgr", None)
+        if d is not None and d.rewind_on and not self.emu._free_running():
+            return d.run_frames(frames)
+        return self.emu.run(frames)
 
     def _arcade_play(self, game):
         from . import arcade

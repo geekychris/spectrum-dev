@@ -42,8 +42,9 @@ class Fake:
     def hold(self):
         return contextlib.nullcontext()
 
-    def name_of(self, a):
-        return NAMES.get(a)
+    def name_of(self, a):          # like the real symbol table: name+offset
+        k = max((n for n in NAMES if n <= a), default=None)
+        return None if k is None else NAMES[k] + (f"+{a - k:#x}" if a != k else "")
 
     def _w16(self, v):
         self.r["SP"] -= 2
