@@ -9,3 +9,4 @@ __pycache__/
 *.mmc
 /dist/
 projects/*/build-trace/
+/.pip-cache/

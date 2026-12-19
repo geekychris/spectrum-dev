@@ -1,0 +1,14 @@
+# Jenkins pr-check gate: the host side of the repo only.
+#
+# Run here: zxdev unit tests (keys, symbols, ZRCP parsing, video rendering) and
+# sdk/tools/test_tools.py (SDK tools, music reproducibility, host-compiled fix16 C model).
+#
+# NOT run in CI (need Docker / z88dk / sjasmplus / ZEsarUX, none available in pr-check pods):
+#   ./zx selftest toolchain steps, tools/zxdev/tests/test_features.py, test_remote.py,
+#   test_template.py, and every projects/*/test.py (emulator-driven game tests).
+stack: generic
+commands:
+  setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy
+  verify: export PATH="$PWD/.venv/bin:$PATH" && python -m pytest -q tools/zxdev/tests/unit -c tools/zxdev/pyproject.toml --rootdir tools/zxdev && python sdk/tools/test_tools.py
+environment:
+  capabilities: [python-3, cpp-toolchain]
