@@ -55,7 +55,10 @@ Debugging: `emu_break("func")` or `emu_break(condition="A=5 AND PC=32768")`, the
 command; `emu_cmd("zrcp", {"line": "help"})` reaches ZEsarUX's own protocol.
 Source-level and analysis tools (docs/DEBUGGER.md, docs/DISASSEMBLER.md, docs/WALKTHROUGHS.md):
 `emu_eval("a == 3 && byte(score) > 10")`, `emu_callstack`, `emu_source_at`, `disasm_range`, `disasm_xrefs`,
-`disasm_annotate`, `disasm_export` (sjasmplus source), `walkthrough_list`, `walkthrough_play(game)`.
+`disasm_annotate`, `disasm_export` (sjasmplus source), `disasm_coverage`, `walkthrough_list`, `walkthrough_play(game)`.
+Debugger (docs/DEBUGGER.md): `emu_break_line`, `emu_break_if`, `emu_step_out`, `emu_step_line`, `emu_run_to_addr`, `emu_watch_ex`,
+`emu_watch_expr`, `emu_unwatch_expr`, `emu_debug_state`, `emu_resume_debug`, `emu_hw_inspect`, `emu_rewind_enable`, `emu_rewind`,
+`emu_rewind_status`; pages `/debug`, `/disasm`; `./zx walkthrough <game> [--check|--record|--scaffold]`.
 Details: docs/emulator-harness.md.
 
 - Frames are 1/50 s of guest time; headless runs ~44x real time (48K), ~9x (Next).

@@ -333,3 +333,9 @@ absolute: ZEsarUX changes directory before opening it. Make images with
 `sdk/tools/nextbasic.py` (tokenised `autoexec.bas`, +3DOS headers);
 `./zx arcade` (`zxdev/arcade.py`) is the worked example, starting from the
 NextZXOS distribution in ZEsarUX's `tbblue.mmc`.
+
+
+## zxh-cov (RETROKIT-10)
+
+`zxh-cov on|off|clear|status|dump|ring [N]`: executed-address bitmap and a ring of the last 4096 PCs. Existing checkouts must
+rerun `scripts/build-emulator.sh` to get it. `zrcp.py` sets `TCP_QUICKACK` (round trips 41 ms -> ~0.1 ms).

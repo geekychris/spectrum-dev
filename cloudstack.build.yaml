@@ -4,9 +4,9 @@
 # sdk/tools/test_tools.py (SDK tools, music reproducibility, host-compiled fix16 C model).
 #
 # NOT run in CI (need Docker / z88dk / sjasmplus / ZEsarUX, none available in pr-check pods):
-#   (new: debugger/disassembler/walkthrough emulator tests, when added, are local-only too)
 #   ./zx selftest toolchain steps, tools/zxdev/tests/test_features.py, test_remote.py,
-#   test_template.py, and every projects/*/test.py (emulator-driven game tests).
+#   test_template.py, test_debugger.py, test_disasm_roundtrip.py, test_disasm_coverage.py,
+#   tests/ui/ (Playwright), every projects/*/test.py and test_walkthrough.py (emulator-driven).
 stack: generic
 commands:
   setup: python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy
