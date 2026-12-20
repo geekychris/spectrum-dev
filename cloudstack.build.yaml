@@ -13,6 +13,7 @@
 # flex, re2c, Perl modules) does not fit the setup budget. It is reported as "SKIP* dbtest (allowed: ...)", never as PASS, and
 # runs wherever zcc is on PATH (an image with z88dk, or ZX_CI_BUILD_Z88DK=1 for a long setup). Remove the allowance once an image has it.
 #
+# TEMPORARY: PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1 in verify; remove it once CS-821 (agent image libraries) is rolled out.
 # UI tests launch Chromium with --no-sandbox --disable-dev-shm-usage (tools/zxdev/tests/browser_launch.py), installed into a
 # job-owned PLAYWRIGHT_BROWSERS_PATH. If the non-root agent lacks Chromium's system libraries (proved by ldd in ci-provision.sh),
 # the ui skip is allowed and reported as SKIP* with the libraries (PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1); the agent image needs them

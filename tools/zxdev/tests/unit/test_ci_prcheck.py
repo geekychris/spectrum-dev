@@ -15,7 +15,7 @@ def run(tmp_path, **env):
     bindir = tmp_path / "bin"
     bindir.mkdir(exist_ok=True)
     fake = bindir / "python"
-    fake.write_text(f'#!/bin/sh\ncase "$*" in *playwright*) exit 1;; *pytest*|*test_tools*) exit 0;; esac\nexec {sys.executable} "$@"\n')
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *"import playwright"*) [ -n "${{FAKE_UI_REASON+x}}" ] && exit 0; exit 1;; *tests/ui*) if [ "${{FAKE_UI_RC:-0}}" != 0 ]; then echo "1 failed"; exit 1; fi; [ -n "${{FAKE_UI_REASON:-}}" ] && {{ echo "SKIPPED [1] conftest.py:30: $FAKE_UI_REASON"; echo "1 skipped"; }}; exit 0;; *pytest*|*test_tools*) exit 0;; esac\nexec {sys.executable} "$@"\n')
     fake.chmod(0o755)
     e = {"PRCHECK_NO_VENV": "1", "PRCHECK_NO_TOOLS": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "HOME": str(tmp_path)}
     e.update(env)
@@ -71,21 +71,38 @@ def test_allow_list_is_per_name(tmp_path):
     assert "SKIPs are failures in strict mode" in r.stdout
 
 
-def _ui_run(tmp_path, libs, **env):
+def _ui_run(tmp_path, libs, log=None, reason="no Chromium (full stderr in build/ui/chromium-launch.log)", ui_rc=0, **env):
     marker = ROOT / "build" / "chromium-missing-libs.txt"
+    llog = ROOT / "build" / "ui" / "chromium-launch.log"
     had = marker.read_text() if marker.exists() else None
+    hadlog = llog.read_text() if llog.exists() else None
     marker.parent.mkdir(exist_ok=True)
+    llog.parent.mkdir(parents=True, exist_ok=True)
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir(exist_ok=True)
+    for n in ("sjasmplus", "zesarux"):
+        (fakebin / n).write_text("#!/bin/sh\nexit 0\n")
+        (fakebin / n).chmod(0o755)
     try:
+        if log is None:
+            llog.unlink(missing_ok=True)
+        else:
+            llog.write_text(log)
+        env["FAKE_UI_REASON"], env["FAKE_UI_RC"] = reason, str(ui_rc)
         if libs is None:
             marker.unlink(missing_ok=True)
         else:
             marker.write_text(libs)
-        return run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ALLOW_SKIP=ALL_HEAVY.replace(",ui", ""), **env)
+        return run(tmp_path, PRCHECK_STRICT="1", PRCHECK_ONLY="ui", PRCHECK_NO_TOOLS="0", PRCHECK_ZESARUX=str(fakebin / "zesarux"), **env)
     finally:
         if had is None:
             marker.unlink(missing_ok=True)
         else:
             marker.write_text(had)
+        if hadlog is None:
+            llog.unlink(missing_ok=True)
+        else:
+            llog.write_text(hadlog)
 
 
 def test_ui_skip_fatal_in_strict(tmp_path):
@@ -103,3 +120,35 @@ def test_ui_allow_with_marker(tmp_path):
     r = _ui_run(tmp_path, "\tlibnss3.so => not found\n", PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "SKIP*" in r.stdout and "libnss3" in r.stdout
+
+
+LIBS_LOG = "chrome-headless-shell: error while loading shared libraries: libglib-2.0.so.0\n"
+OTHER_LOG = "BrowserType.launch: Target page, context or browser has been closed\n"
+
+
+def test_ui_skip_allowed_when_log_has_missing_libs(tmp_path):
+    r = _ui_run(tmp_path, None, log=LIBS_LOG, PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP*" in r.stdout and "allowed by PRCHECK_ALLOW_UI_SKIP_NO_LIBS" in r.stdout
+
+
+def test_ui_skip_fatal_other_chromium_failure(tmp_path):
+    r = _ui_run(tmp_path, None, log=OTHER_LOG, PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 1
+    assert "SKIPs are failures" in r.stdout
+
+
+def test_ui_skip_fatal_without_flag_even_with_libs_log(tmp_path):
+    r = _ui_run(tmp_path, None, log=LIBS_LOG)
+    assert r.returncode == 1
+
+
+def test_ui_skip_fatal_when_reason_not_chromium(tmp_path):
+    r = _ui_run(tmp_path, None, log=LIBS_LOG, reason="something else", PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 1
+
+
+def test_ui_failure_still_fails(tmp_path):
+    r = _ui_run(tmp_path, None, log=LIBS_LOG, ui_rc=1, PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
+    assert r.returncode == 1
+    assert "FAIL" in r.stdout

@@ -8,9 +8,9 @@
 #
 # PRCHECK_FAST=1    stage 1 only (agent sandbox)
 # PRCHECK_STRICT=1  any SKIP fails the script (set it in Jenkins when the image provides the toolchains)
-# PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when ci-provision.sh proved Chromium lacks system libraries
-#                   (build/chromium-missing-libs.txt from ldd; needs root to fix, ticket for the agent image). A launch bug
-#                   without that proof stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
+# PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when Chromium's launch log (build/ui/chromium-launch.log) shows
+#                   "error while loading shared libraries" (or ci-provision.sh's ldd marker is non-empty). Needs root to fix: CS-821.
+#                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows only "dbtest":
 #                   z88dk has no prebuilt Linux release (nightly/releases are source-only; a source build needs gmp, m4,
@@ -51,11 +51,23 @@ stage1() {
 have_docker() { command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; }
 have_asm() { command -v sjasmplus >/dev/null 2>&1 || have_docker; }
 have_c()   { { command -v zcc >/dev/null 2>&1 && command -v sjasmplus >/dev/null 2>&1; } || have_docker; }
-have_emu() { [ "${PRCHECK_NO_TOOLS:-0}" != "1" ] && [ -x third_party/zesarux/src/zesarux ]; }
+have_emu() { [ "${PRCHECK_NO_TOOLS:-0}" != "1" ] && [ -x "${PRCHECK_ZESARUX:-third_party/zesarux/src/zesarux}" ]; }
 have_ui()  { python -c 'import playwright' >/dev/null 2>&1; }
+
+# ui_skip_allowed_no_libs <reason>: the ui skip is allowed only with PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1, a "no Chromium" reason
+# and proof that system libraries are missing: "error while loading shared libraries" in the browser launch log written by
+# this run (tools/zxdev/tests/browser_launch.py), or the ldd marker from ci-provision.sh. Any other Chromium failure is fatal.
+ui_skip_allowed_no_libs() {
+  [ "${PRCHECK_ALLOW_UI_SKIP_NO_LIBS:-0}" = "1" ] || return 1
+  case "$1" in "no Chromium"*) ;; *) return 1 ;; esac
+  grep -qs 'error while loading shared libraries' build/ui/chromium-launch.log || [ -s build/chromium-missing-libs.txt ]
+}
 
 # skip <name> <reason>: counts against strict mode unless the name is in PRCHECK_ALLOW_SKIP
 skip() {
+  if [ "$1" = ui ] && ui_skip_allowed_no_libs "$2"; then
+    row "SKIP*" "$1 (allowed: $2)"; echo "SKIP: $1 ($2) [allowed by PRCHECK_ALLOW_UI_SKIP_NO_LIBS]"; return
+  fi
   case ",${PRCHECK_ALLOW_SKIP:-}," in
     *",$1,"*) row "SKIP*" "$1 (allowed: $2)"; echo "SKIP: $1 ($2) [allowed by PRCHECK_ALLOW_SKIP]" ;;
     *) SKIPPED=1; row SKIP "$1 ($2)"; echo "SKIP: $1 ($2)" ;;
@@ -85,6 +97,8 @@ reason_both() { local r; r="$(reason_asm)"; [ -n "$r" ] && { echo "$r"; return; 
 
 stage1
 if [ "${PRCHECK_FAST:-0}" != "1" ]; then
+  # PRCHECK_ONLY=ui runs just the ui row (unit tests of this script use it)
+  if [ -z "${PRCHECK_ONLY:-}" ]; then
   run_heavy "debugger"           "$(reason_both)" python tools/zxdev/tests/test_debugger.py
   run_heavy "disasm round trip"  "$(reason_asm)"  python tools/zxdev/tests/test_disasm_roundtrip.py
   run_heavy "disasm coverage"    "$(reason_both)" python tools/zxdev/tests/test_disasm_coverage.py
@@ -97,12 +111,8 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   if [ -z "$r" ]; then ./zx build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; r="build failed"; }; fi
   run_heavy "asm48 walkthrough replay" "$r" python projects/asm48/test_walkthrough.py
 
-  r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"
-  # the ui skip is allowed only when ci-provision.sh proved missing system libraries (marker file) and the job opted in
-  if [ "${PRCHECK_ALLOW_UI_SKIP_NO_LIBS:-0}" = "1" ] && [ -s build/chromium-missing-libs.txt ]; then
-    PRCHECK_ALLOW_SKIP="${PRCHECK_ALLOW_SKIP:-},ui"
-    [ -n "$r" ] || r="missing libs: $(sort -u build/chromium-missing-libs.txt | tr -s ' \t\n' ' ')"
   fi
+  r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"
   run_heavy "ui" "$r" python -m pytest -q -rs tools/zxdev/tests/ui -c tools/zxdev/pyproject.toml --rootdir tools/zxdev
   case "${ROWS[${#ROWS[@]}-1]}" in SKIP*)
     for f in build/ui/chromium-launch.log build/chromium-missing-libs.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done ;; esac
