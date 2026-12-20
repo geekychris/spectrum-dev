@@ -371,3 +371,8 @@ licenses and are fetched at setup, not redistributed here:
 - **[z88dk](https://github.com/z88dk/z88dk)** (Clarified Artistic License) and
   **[sjasmplus](https://github.com/z00m128/sjasmplus)** (BSD-3), in the
   toolchain image.
+
+## Debugger, disassembler, walkthroughs
+
+`./zx devbench` serves `/debug` (source-level debugger with rewind and hardware inspectors), `/disasm` and `/arcade`
+(Watch walkthrough). `./zx walkthrough <game>`. See docs/DEBUGGER.md, docs/DISASSEMBLER.md, docs/WALKTHROUGHS.md.

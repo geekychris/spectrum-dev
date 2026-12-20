@@ -537,6 +537,192 @@ def emu_backtrace(items: int = 8) -> str:
 
 
 @server.tool()
+def emu_step_out() -> str:
+    """Run to the return address of the current function (recursion-safe: SP is checked)."""
+    return _j(_call("step_out"))
+
+
+@server.tool()
+def emu_step_line(mode: str = "over") -> str:
+    """Step to the next source line: mode=over (steps over calls) or into. Needs line info (zcc -debug / sjasmplus --sld)."""
+    return _j(_call("step_line", mode=mode))
+
+
+@server.tool()
+def emu_run_to_addr(addr: str) -> str:
+    """Run to an address or symbol (temporary breakpoint)."""
+    return _j(_call("run_to_addr", addr=addr))
+
+
+@server.tool()
+def emu_break_line(file: str, line: int, condition: str = "") -> str:
+    """Breakpoint at file:line (needs line info); optional host-side condition like 'a == 3 && byte(score) > 10'."""
+    return _j(_call("break_line", file=file, line=line, condition=condition or None))
+
+
+@server.tool()
+def emu_break_if(addr: str, condition: str = "") -> str:
+    """Breakpoint at addr that only stops when the expression is true (it auto-resumes otherwise)."""
+    return _j(_call("break_if", addr=addr, condition=condition or None))
+
+
+@server.tool()
+def emu_watch_ex(addr: str, length: int = 1, kind: str = "w", value: str = "") -> str:
+    """Watchpoint (kind r|w|rw) that stops only when the byte equals value, if given."""
+    return _j(_call("watch_ex", addr=addr, length=length, kind=kind, value=value or None))
+
+
+@server.tool()
+def emu_watch_expr(expr: str) -> str:
+    """Add a watch expression; its value is in emu_debug_state at every stop."""
+    return _j(_call("watch_expr", expr=expr))
+
+
+@server.tool()
+def emu_unwatch_expr(expr: str = "") -> str:
+    """Remove a watch expression (all when empty)."""
+    return _j(_call("unwatch_expr", expr=expr or None))
+
+
+@server.tool()
+def emu_debug_state() -> str:
+    """Registers, flags, current source line, call stack, watches, breakpoints, last stop and rewind status."""
+    return _j(_call("debug_state"))
+
+
+@server.tool()
+def emu_resume_debug(max_frames: int = 500) -> str:
+    """Run until a breakpoint/watchpoint (conditions and value filters auto-resume); returns the stop record."""
+    return _j(_call("dbg_resume", max_frames=max_frames))
+
+
+@server.tool()
+def emu_hw_inspect() -> str:
+    """Hardware state: ULA border, 128K paging, AY registers; on the Next MMU slots, Layer 2, sprites, copper, turbo."""
+    return _j(_call("hw_inspect"))
+
+
+@server.tool()
+def emu_rewind_enable(on: bool = True) -> str:
+    """Record snapshots (every 5 frames, 120 max) so emu_rewind can step back in time."""
+    return _j(_call("rewind_enable", on=on))
+
+
+@server.tool()
+def emu_rewind(unit: str = "frame", count: int = 1) -> str:
+    """Go back N frames or instructions (unit=frame|instruction) by loading a snapshot and replaying."""
+    return _j(_call("rewind", unit=unit, count=count))
+
+
+@server.tool()
+def emu_rewind_status() -> str:
+    """Rewind ring: enabled, snapshots, oldest/newest frame."""
+    return _j(_call("rewind_status"))
+
+
+@server.tool()
+def emu_eval(expr: str) -> str:
+    """Evaluate an expression: registers (a bc hl ix sp pc af'), flags (fz fc ...), symbols, byte(e), word(e), *e, && || == < + - etc."""
+    return _j(_call("eval", expr=expr))
+
+
+@server.tool()
+def emu_callstack(items: int = 8) -> str:
+    """Best-effort call stack (CALL/RST return addresses on the stack, IX frame chain) with source lines."""
+    return _j(_call("callstack", items=items))
+
+
+@server.tool()
+def emu_source_at(addr: str = "pc") -> str:
+    """Source file/line/function for an address (needs a build with zcc -debug)."""
+    return _j(_call("source_at", addr=addr))
+
+
+def _offline(project: str, file: str, load: str):
+    """a source that needs no session: a project's built image or a file in the repo"""
+    return {"project": project or None, "file": file or None, "load": load or None, "live": False, "z80n": None}
+
+
+@server.tool()
+def disasm_range(start: str = "pc", count: int = 40, project: str = "", file: str = "", load: str = "") -> str:
+    """Disassemble (Z80, Z80N for .nex/Next) with labels, code/data split and xref counts. Live session memory by
+    default; project=<name> (its newest build) or file=<.sna/.tap/.nex/.bin in the repo, load=addr for .bin> need no session."""
+    if project or file:
+        from . import disasm_service as ds
+        b = ds.build(repo_root(), _offline(project, file, load))
+        st = None if start in ("pc", "") else int(str(start), 0)
+        return _j({**ds.window(b["listing"], 0, count, st if st is not None else b["meta"]["entries"][0] if b["meta"]["entries"] else 0),
+                   "meta": b["meta"]})
+    return _j(_call("disasm_range", start=start, count=count))
+
+
+@server.tool()
+def disasm_xrefs(addr: str, project: str = "", file: str = "", load: str = "") -> str:
+    """Cross-references to an address: call, jp, jr, read, write, ptr, dyn-call/dyn-jump (from a trace)."""
+    if project or file:
+        from . import disasm_service as ds
+        lst = ds.build(repo_root(), _offline(project, file, load))["listing"]
+        a = int(str(addr), 0)
+        return _j({"addr": a, "label": lst.labels.get(a), "xrefs": lst.xrefs.get(a, [])})
+    return _j(_call("disasm_xrefs", addr=addr))
+
+
+@server.tool()
+def disasm_annotate(addr: str = "", label: str = "", comment: str = "", start: str = "", end: str = "",
+                    region: str = "", project: str = "", file: str = "", load: str = "") -> str:
+    """Save a label/comment at addr, or mark [start,end) as region=code|data|text|word|clear (projects/<p>/disasm.json,
+    or <file>.disasm.json for a file source)."""
+    if project or file:
+        from . import disasm_service as ds
+        a = {k: v for k, v in dict(addr=addr, label=label, comment=comment, start=start, end=end,
+                                   region=region).items() if v}
+        return _j(ds.annotate(repo_root(), _offline(project, file, load), a))
+    kw = {k: v for k, v in dict(addr=addr, label=label, comment=comment, start=start, end=end,
+                                region=region).items() if v}
+    return _j(_call("disasm_annotate", **kw))
+
+
+@server.tool()
+def disasm_export(path: str = "", project: str = "", file: str = "", load: str = "") -> str:
+    """Export as sjasmplus source (assembles back to the same bytes): live memory, or project=/file= without a session.
+    Returns the text, or writes path (relative to the repo's build/ directory; absolute or .. paths are refused)."""
+    if project or file:
+        from . import disasm as dis, disasm_service as ds
+        b = ds.build(repo_root(), _offline(project, file, load))
+        text = dis.export_sjasmplus(b["listing"], b["meta"]["source"])
+        if path:
+            try:
+                p = ds.confine_build_path(repo_root(), path)
+            except ds.SourceError as ex:
+                raise ValueError(str(ex)) from None
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(text)
+            return _j({"path": str(p), "lines": text.count("\n")})
+        return text
+    r = _call("disasm_export", **({"path": path} if path else {}))
+    return r["text"] if r.get("text") else _j(r)
+
+
+@server.tool()
+def disasm_coverage(action: str = "capture", frames: int = 300) -> str:
+    """Execution trace of the live session for the disassembler (zxh-cov): action=capture|start|stop|take|clear|status.
+    Traced instructions are classed as code even with no path from an entry point."""
+    return _j(_call("coverage", action=action, frames=frames))
+
+
+@server.tool()
+def walkthrough_list() -> str:
+    """Games that have a replayable walkthrough (projects/<game>/walkthrough.inputs)."""
+    return _j(_call("walkthrough_list"))
+
+
+@server.tool()
+def walkthrough_play(game: str, action: str = "play") -> str:
+    """Replay a game's walkthrough in the current session (boot the game first), or action=captions to list captions."""
+    return _j(_call("walkthrough", game=game, action=action))
+
+
+@server.tool()
 def emu_save_state(name: str) -> str:
     """Snapshot the machine (.zsf by default; plain names go to build/states/)."""
     return _j(_call("save_state", path=name))

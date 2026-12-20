@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZX Debugger</title>
+<link rel="stylesheet" href="/web/debugger.css">
+</head>
+<body>
+<header>
+  <h1><span></span>ZX Debugger</h1>
+  <a href="/" title="back to the DevBench">DevBench</a>
+  <a href="/arcade">Arcade</a>
+  <a id="disasm-link" href="/disasm">Disassembler</a>
+  <select id="projects" title="project"></select>
+  <button id="attach" class="primary" title="boot the project paused (or join its session) and run to its ready line">Attach</button>
+  <input id="ready" placeholder="ready text" value="ready" style="width:90px" title="log text that means the program is up">
+  <span class="sep"></span>
+  <button id="run" title="F5: run until a breakpoint">Run</button>
+  <button id="stepi" title="F7: one instruction">Step</button>
+  <button id="over" title="F10: step over (recursion-safe)">Over</button>
+  <button id="out" title="Shift+F11: run to the return address">Out</button>
+  <button id="lover" title="step to the next source line, over calls">Line</button>
+  <button id="linto" title="step to the next source line, into calls">Line in</button>
+  <button id="runto" title="run to the selected source line">Run to cursor</button>
+  <span class="sep"></span>
+  <button id="rwf" title="go back one frame (needs rewind on)">&#9664; frame</button>
+  <button id="rwi" title="go back one instruction">&#9664; instr</button>
+  <label title="record snapshots every 5 frames so you can step back"><input type="checkbox" id="rewind"> rewind</label>
+  <span class="status" id="msg"></span>
+</header>
+<main>
+  <div class="col">
+    <section id="srcpanel">
+      <h2>Source <select id="files"></select> <span class="status" id="where"></span></h2>
+      <div id="source" class="source" tabindex="0"></div>
+    </section>
+    <section>
+      <h2>Disassembly at PC</h2>
+      <pre id="dis"></pre>
+    </section>
+    <section>
+      <h2>Memory <input id="memaddr" value="pc" style="width:110px" title="address or symbol"> <button id="memgo">Go</button>
+        <button id="memprev">&lt;</button><button id="memnext">&gt;</button></h2>
+      <div id="mem" class="mem"></div>
+    </section>
+  </div>
+  <div class="col">
+    <section>
+      <h2>Screen</h2>
+      <img id="screen" class="screen" alt="emulator screen">
+    </section>
+    <section class="two">
+      <div><h2>Registers</h2><pre id="regs"></pre><div id="flags" class="flags"></div></div>
+      <div><h2>Call stack</h2><pre id="stack"></pre></div>
+    </section>
+    <section>
+      <h2>Watch expressions</h2>
+      <div class="row"><input id="wexpr" class="wide" placeholder="e.g. byte(counter) * 2   a == 3   hl >= main">
+        <button id="wadd">Add</button></div>
+      <div id="watches"></div>
+    </section>
+    <section>
+      <h2>Breakpoints &amp; watchpoints</h2>
+      <div class="row">
+        <input id="bpaddr" placeholder="addr / symbol" style="width:130px">
+        <input id="bpcond" class="wide" placeholder="condition (optional): a == 3">
+        <button id="bpadd">Break</button>
+      </div>
+      <div class="row">
+        <input id="wpaddr" placeholder="addr / symbol" style="width:130px">
+        <input id="wplen" value="1" style="width:46px" title="length">
+        <select id="wpkind"><option>w</option><option>r</option><option>rw</option></select>
+        <input id="wpval" placeholder="value (optional)" style="width:120px">
+        <button id="wpadd">Watch</button>
+        <button id="bpclear">Clear all</button>
+      </div>
+      <div id="bplist"></div>
+    </section>
+    <section>
+      <h2>Hardware <button id="hwrefresh">Refresh</button></h2>
+      <pre id="hw"></pre>
+    </section>
+    <section>
+      <h2>Guest log</h2>
+      <pre id="log"></pre>
+    </section>
+  </div>
+</main>
+<script src="/web/debugger.js"></script>
+</body>
+</html>

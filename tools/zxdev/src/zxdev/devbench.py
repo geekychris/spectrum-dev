@@ -134,6 +134,142 @@ async def index(request: Request):
     return FileResponse(WEB / "index.html")
 
 
+async def debug_page(request: Request):
+    return FileResponse(WEB / "debugger.html")
+
+
+async def web_asset(request: Request):
+    """debugger.js / debugger.css / disasm.js ...: only files that sit in web/"""
+    name = request.path_params["name"]
+    if "/" in name or name.startswith(".") or not name.endswith((".js", ".css")) or not (WEB / name).is_file():
+        return err("not found", 404)
+    return FileResponse(WEB / name)
+
+
+async def api_debug_state(request: Request):
+    return await call(None, "debug_state", {})
+
+
+async def api_debug_attach(request: Request):
+    """Boot a paused session on the project (or reuse the newest one running it) and run to its
+    ready log line: {"project", "ready"?, "fresh"?}. Returns the debugger state."""
+    a = await args_of(request)
+    project = a.get("program") or a.get("project")
+    if not project:
+        return err("project is required", 400)
+    try:
+        prog = resolve_program(project)
+    except FileNotFoundError as ex:
+        return err(str(ex), 404)
+    ss = [s for s in list_sessions() if s.get("program") == prog and not s.get("window")]
+    if ss and not a.get("fresh"):
+        pid = ss[-1]["pid"]
+        bench.selected = pid
+        res = await call(pid, "debug_state", {})
+        return res
+
+    def spawn():
+        return _spawn(prog, False)
+    try:
+        info = await run_in_threadpool(spawn)
+    except ProtocolError as ex:
+        return err(str(ex), 500)
+    ready = a.get("ready")
+    if ready:
+        await call(info["pid"], "run_until", {"text": ready, "max_frames": 3000})
+    return await call(info["pid"], "debug_state", {})
+
+
+def _spec(a: dict) -> dict:
+    return {"project": a.get("project") or None, "file": a.get("file") or None, "load": a.get("load"),
+            "live": a.get("live") in (True, "true", "1", 1), "z80n": (None if a.get("z80n") in (None, "") else a.get("z80n") in (True, "true", "1", 1))}
+
+
+async def _disasm(request: Request, fn):
+    from . import disasm_service as ds
+    try:
+        a = await args_of(request)
+    except (ValueError, json.JSONDecodeError) as ex:
+        return err(str(ex), 400)
+    spec = _spec(a)
+    pid = a.get("pid")
+
+    def live():
+        return bench.call(pid, "memdump", {})
+    try:
+        return ok(await run_in_threadpool(fn, ds, spec, a, live if spec["live"] else None))
+    except ds.SourceError as ex:
+        return err(str(ex), 404)
+    except (LookupError, ProtocolError) as ex:
+        return err(str(ex), 400)
+    except OSError as ex:
+        return err(str(ex), 502)
+
+
+async def disasm_page(request: Request):
+    return FileResponse(WEB / "disasm.html")
+
+
+async def api_disasm_range(request: Request):
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        w = ds.window(b["listing"], int(a.get("offset", 0)), int(a.get("count", 400)),
+                      None if a.get("start") in (None, "") else int(str(a["start"]), 0))
+        return {**w, "meta": b["meta"]}
+    return await _disasm(request, fn)
+
+
+async def api_disasm_xrefs(request: Request):
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        ad = int(str(a["addr"]), 0)
+        lst = b["listing"]
+        return {"addr": ad, "label": lst.labels.get(ad), "xrefs": lst.xrefs.get(ad, [])}
+    return await _disasm(request, fn)
+
+
+async def api_disasm_annotate(request: Request):
+    def fn(ds, spec, a, live):
+        return ds.annotate(ROOT, spec, a, live)
+    return await _disasm(request, fn)
+
+
+async def api_disasm_export(request: Request):
+    from . import disasm as dis
+    holder = {}
+
+    def fn(ds, spec, a, live):
+        b = ds.build(ROOT, spec, live)
+        holder["name"] = Path(b["meta"]["source"]).stem or "export"
+        return {"text": dis.export_sjasmplus(b["listing"], b["meta"]["source"])}
+    res = await _disasm(request, fn)
+    if res.status_code != 200:
+        return res
+    text = json.loads(res.body)["text"]
+    return Response(text, media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{holder["name"]}.asm"'})
+
+
+async def api_disasm_coverage(request: Request):
+    a = await args_of(request)
+    args = {k: v for k, v in a.items() if k in ("action", "frames", "steps")}
+    return await call(a.get("pid"), "coverage", args)
+
+
+async def api_disasm_upload(request: Request):
+    """POST raw bytes (?name=game.sna): saved under build/disasm-uploads/ and usable as file="""
+    name = Path(request.query_params.get("name", "")).name
+    if not name.lower().endswith((".sna", ".tap", ".nex", ".bin")):
+        return err("name must end in .sna .tap .nex or .bin", 400)
+    data = await request.body()
+    if not data or len(data) > 8 * 1024 * 1024:
+        return err("empty or over 8 MiB", 400)
+    d = Path(ROOT) / "build" / "disasm-uploads"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_bytes(data)
+    return ok({"file": f"build/disasm-uploads/{name}", "bytes": len(data)})
+
+
 async def health(request: Request):
     return ok({"ok": True, "sessions": len(list_sessions()), "root": str(ROOT)})
 
@@ -217,12 +353,26 @@ async def select(request: Request):
     return ok({"selected": pid})
 
 
+# Session commands that only read state. GET is a "simple" cross-site request (an <img> can fire it), so every
+# other command must be sent as POST; the bundled pages already POST. An allowlist, so a new command is
+# refused on GET until someone decides it is read-only.
+READONLY_CMDS = frozenset({
+    "help", "status", "position", "input_log", "screen_hash", "memory_map", "log", "log_cursor", "regs",
+    "read_mem", "find_mem", "disasm", "symbols", "addr2sym", "breakpoints", "backtrace",
+    "mem_view", "debug_state", "hw_inspect", "memdump", "eval", "callstack", "source_at",
+    "disasm_range", "disasm_xrefs", "rewind_status", "walkthrough_list",
+})
+
+
 async def run_cmd(request: Request):
+    command = request.path_params["command"]
+    if request.method != "POST" and command not in READONLY_CMDS:
+        return err(f"{command!r} changes state: use POST", 405)
     try:
         a = await args_of(request)
     except (ValueError, json.JSONDecodeError) as ex:
         return err(str(ex), 400)
-    return await call(request.path_params.get("pid"), request.path_params["command"], a)
+    return await call(request.path_params.get("pid"), command, a)
 
 
 async def screen_png(request: Request):
@@ -342,7 +492,96 @@ async def arcade_play(request: Request):
     return ok(out)
 
 
+def safe_source(project: str, file: str, root: Path | None = None) -> Path | None:
+    """A source file for the debugger: relative to the project, the repo root or sdk/, and inside the repo."""
+    root = Path(root or ROOT).resolve()
+    if not file or "\0" in file:
+        return None
+    for base in (root / "projects" / project, root, root / "sdk", root / "sdk" / "include"):
+        try:
+            p = (base / file).resolve()
+        except (OSError, ValueError):
+            continue
+        if p.is_file() and (p == root or root in p.parents) and p.suffix.lower() in SOURCE_EXT:
+            return p
+    return None
+
+
+SOURCE_EXT = {".c", ".h", ".asm", ".s", ".inc", ".i", ".txt", ".md"}
+
+
+async def api_source(request: Request):
+    q = request.query_params
+    p = safe_source(q.get("project", ""), q.get("file", ""))
+    if p is None:
+        return err("no such source file (must be a source file inside the repo)", 404)
+    return ok({"file": q.get("file"), "path": str(p.relative_to(Path(ROOT).resolve())),
+               "lines": p.read_text(errors="replace").splitlines()})
+
+
+async def api_walkthroughs(request: Request):
+    from . import walkthrough
+    return ok({"walkthroughs": await run_in_threadpool(walkthrough.list_games, Path(ROOT))})
+
+
+async def api_walkthrough_play(request: Request):
+    """Boot the game headless (paused) on its own program and start its script: the page then calls
+    /api/cmd/walkthrough {game, action: advance, frames} in a loop and shows the screen and captions."""
+    from . import walkthrough
+    game = request.path_params["game"]
+    if "/" in game or game.startswith("."):
+        return err("bad game name", 400)
+    d = Path(ROOT) / "projects" / game
+    try:
+        ev = await run_in_threadpool(walkthrough.load, d)
+    except FileNotFoundError:
+        return err(f"{game} has no walkthrough", 404)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 500)
+    try:
+        prog = resolve_program(game)
+    except FileNotFoundError as ex:
+        return err(f"{ex}: build it first (POST /api/projects/{game}/build)", 404)
+    try:
+        info = await run_in_threadpool(_spawn, prog, False)
+    except ProtocolError as ex:
+        return err(str(ex), 500)
+    res = await call(info["pid"], "walkthrough", {"game": game, "action": "start"})
+    if res.status_code != 200:
+        return res
+    return ok({"session": info, **json.loads(res.body), "frames": walkthrough.duration(ev)})
+
+
+async def api_walkthrough(request: Request):
+    from . import walkthrough
+    game = request.path_params["game"]
+    if "/" in game or game.startswith("."):
+        return err("bad game name", 400)
+    try:
+        ev = await run_in_threadpool(walkthrough.load, Path(ROOT) / "projects" / game)
+    except FileNotFoundError:
+        return err(f"{game} has no walkthrough", 404)
+    except walkthrough.WalkthroughError as ex:
+        return err(str(ex), 500)
+    return ok({"game": game, "captions": walkthrough.captions(ev), "frames": walkthrough.duration(ev)})
+
+
 ROUTES = [
+    Route("/debug", debug_page),
+    Route("/disasm", disasm_page),
+    Route("/api/disasm/range", api_disasm_range),
+    Route("/api/disasm/xrefs", api_disasm_xrefs),
+    Route("/api/disasm/annotate", api_disasm_annotate, methods=["POST"]),
+    Route("/api/disasm/export", api_disasm_export),
+    Route("/api/disasm/coverage", api_disasm_coverage, methods=["POST"]),
+    Route("/api/disasm/upload", api_disasm_upload, methods=["POST"]),
+    Route("/web/{name}", web_asset),
+    Route("/api/debug/state", api_debug_state),
+    Route("/api/debug/attach", api_debug_attach, methods=["POST"]),
+    Route("/api/source", api_source),
+    Route("/api/walkthroughs", api_walkthroughs),
+    Route("/api/walkthrough/{game}/play", api_walkthrough_play, methods=["POST"]),
+    Route("/api/walkthrough/{game}", api_walkthrough),
     Route("/", index),
     Route("/arcade", arcade_page),
     Route("/api/arcade", arcade_list),
@@ -364,11 +603,40 @@ ROUTES = [
 ]
 
 
-def make_app():
+class GuardMiddleware:
+    """A web page the user visits must not drive the DevBench: refuse non-GET /api/* requests whose Origin is
+    present and not this server's own, and any request whose Host is not this server (DNS rebinding). The allowed
+    values come from the configured port, never from the request. No Origin (curl, MCP clients) passes."""
+
+    def __init__(self, app, port: int = 3580, host: str = "127.0.0.1"):
+        self.app = app
+        self.hosts = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+        if host not in ("0.0.0.0", "::", ""):    # an explicit --host is the operator's choice
+            self.hosts.add(f"{host}:{port}" if ":" not in host else f"[{host}]:{port}")
+        self.origins = {f"http://{h}" for h in self.hosts}
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            h = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope["headers"]}
+            origin = h.get("origin")
+            bad = None
+            if h.get("host", "").lower() not in self.hosts:
+                bad = "bad Host header"
+            elif (origin is not None and scope["method"] not in ("GET", "HEAD", "OPTIONS")
+                  and scope["path"].startswith("/api/") and origin not in self.origins):
+                bad = "cross-origin request refused"
+            if bad:
+                await err(bad, 403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+def make_app(port: int = 3580, host: str = "127.0.0.1"):
     """Our REST routes on the MCP server's Starlette app (keeps its lifespan for /mcp)."""
     from .mcp_server import server as mcp
     app = mcp.streamable_http_app(streamable_http_path="/mcp")
     app.router.routes[0:0] = ROUTES
+    app.add_middleware(GuardMiddleware, port=port, host=host)
     return app
 
 
@@ -380,4 +648,4 @@ def main(port: int = 3580, host: str = "127.0.0.1", open_browser: bool = False):
     if open_browser:     # --open lands on the arcade; its header links back to the DevBench
         page = f"{url}arcade"
         threading.Timer(1.0, lambda: os.system(f"open {page} >/dev/null 2>&1 || xdg-open {page} >/dev/null 2>&1")).start()
-    uvicorn.run(make_app(), host=host, port=port, log_level="warning")
+    uvicorn.run(make_app(port, host), host=host, port=port, log_level="warning")

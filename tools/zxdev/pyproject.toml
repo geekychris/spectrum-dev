@@ -13,6 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+ui = ["playwright>=1.40"]    # tests/ui (browser tests; also needs Chromium: playwright install chromium)
 
 [project.scripts]
 zxdev = "zxdev.cli:main"

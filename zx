@@ -116,6 +116,19 @@ case "$cmd" in
            else
              grep -E "FAIL|Error|error" "$ROOT/build/selftest-features.log" | tail -20; warn "feature suite failed (build/selftest-features.log)"; fails=$((fails+1))
            fi
+           step "debugger, disassembler (round trip, coverage), walkthrough replay"
+           for t in test_debugger test_disasm_roundtrip test_disasm_coverage; do
+             if "$PY" "$ROOT/tools/zxdev/tests/$t.py" >"$ROOT/build/selftest-$t.log" 2>&1; then
+               ok "$t ($(grep -c '  PASS' "$ROOT/build/selftest-$t.log") checks)"
+             else
+               grep -E "FAIL|Error|error" "$ROOT/build/selftest-$t.log" | tail -20; warn "$t failed (build/selftest-$t.log)"; fails=$((fails+1))
+             fi
+           done
+           for wt in "$ROOT"/projects/*/test_walkthrough.py; do
+             [ -f "$wt" ] || continue
+             if "$PY" "$wt" >"$ROOT/build/selftest-walkthrough.log" 2>&1; then ok "walkthrough replay: $(basename "$(dirname "$wt")")"
+             else tail -10 "$ROOT/build/selftest-walkthrough.log"; warn "walkthrough replay failed: $wt"; fails=$((fails+1)); fi
+           done
            step "sessions / remote control / MCP"
            if "$PY" "$ROOT/tools/zxdev/tests/test_remote.py" >"$ROOT/build/selftest-remote.log" 2>&1; then
              ok "remote control suite ($(grep -c '  PASS' "$ROOT/build/selftest-remote.log") checks)"

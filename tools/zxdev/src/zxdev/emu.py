@@ -1185,6 +1185,8 @@ class Emulator:
 
     def delete(self, index: int | None = None, addr=None):
         """Remove a breakpoint (by index), a watchpoint (by addr), or everything."""
+        if self._bps or self._watches:
+            self._enable_breakpoints()      # ZEsarUX refuses to edit them while they are off (after a load)
         if index is None and addr is None:
             for i in list(self._bps):
                 self._cmd(f"set-breakpoint {i}")

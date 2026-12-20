@@ -57,6 +57,15 @@ def _hexdump(addr: int, data: bytes) -> str:
     return "\n".join(lines)
 
 
+# commands that change the machine from the host (inputs are not in snapshots): they clear the rewind ring
+MUTATORS = frozenset({"write_mem", "set_reg", "press", "hold", "release", "type", "joystick", "sequence",
+                      "load", "reset", "reload", "power_cycle", "reboot", "machine", "load_state", "replay",
+                      "record_input", "arcade_play"})
+
+
+RESETTERS = frozenset({"load", "reset", "reload", "power_cycle", "reboot", "machine", "arcade_play"})
+
+
 class Session:
     def __init__(self, emu: Emulator, info: dict):
         self.emu = emu
@@ -68,7 +77,9 @@ class Session:
     # each command: (function, help)
     def commands(self):
         e = self.emu
+        from .devtools import DevTools
         return {
+            **DevTools(e).commands(),
             "help": (lambda: {k: v[1] for k, v in sorted(self.commands().items())}, "this list"),
             "status": (lambda: {**e.status(), "session": self.info}, "machine, frame, pc, program, ports"),
             "load": (lambda path, machine=None: e.load(resolve_program(path), machine),
@@ -102,7 +113,7 @@ class Session:
                         "machine(name): 48k 128k plus2 plus2a plus3 pentagon next"),
             "pause": (lambda: (e.pause(), e.status())[1], "stop free-running"),
             "resume": (lambda turbo=False: (e.resume(turbo), e.status())[1], "resume(turbo=false): free-run"),
-            "run": (lambda frames=1: e.run(frames), "run(frames): advance N frames (stops at breakpoints)"),
+            "run": (self._run_frames, "run(frames): advance N frames (stops at breakpoints; records rewind snapshots when on)"),
             "run_until": (lambda text, max_frames=3000, since=None: {
                 "found": e.run_until(text, max_frames, since), **e.last_run},
                 "run_until(text, max_frames=3000, since?): run until the guest log contains text"),
@@ -157,6 +168,12 @@ class Session:
                             "choose the game (project, title or short name) and run to its title"),
             "quit": (self._quit, "stop the session and the emulator"),
         }
+
+    def _run_frames(self, frames=1):
+        d = getattr(self.emu, "_dbgr", None)
+        if d is not None and d.rewind_on and not self.emu._free_running():
+            return d.run_frames(frames)
+        return self.emu.run(frames)
 
     def _arcade_play(self, game):
         from . import arcade
@@ -229,7 +246,14 @@ class Session:
             self.lock.acquire()
         try:
             try:
-                return table[cmd][0](**(args or {}))
+                res = table[cmd][0](**(args or {}))
+                if cmd in MUTATORS:      # the host changed the machine: rewind snapshots no longer replay
+                    from .devtools import DevTools
+                    DevTools(self.emu).invalidate_rewind()
+                if cmd in RESETTERS:
+                    from .devtools import DevTools
+                    DevTools(self.emu).reset_coverage()
+                return res
             finally:
                 # keep the registry current (a window session restarts ZEsarUX to switch machines)
                 now = {"zrcp_port": self.emu.port, "machine": self.emu.machine,

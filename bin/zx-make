@@ -10,6 +10,14 @@ source "$(dirname "$0")/../scripts/lib.sh"
 proj="$PWD"
 if [ "${1:-}" = "-C" ]; then proj="$(cd "$2" && pwd)"; shift 2; fi
 [ -f "$proj/Makefile" ] || die "no Makefile in $proj"
+# Native toolchain (CI pr-check: no docker; scripts/ci-provision.sh installs z88dk + sjasmplus).
+# Used when docker is absent/unusable, or forced with ZX_NATIVE=1.
+if [ "${ZX_NATIVE:-}" = 1 ] || { ! docker info >/dev/null 2>&1 && have sjasmplus; }; then
+  # pure-assembly projects (ASSEMBLER=sjasmplus) need only sjasmplus; C projects also need z88dk's zcc
+  have sjasmplus || die "native build needs sjasmplus on PATH"
+  have zcc || grep -qs '^ASSEMBLER *[:?]*= *sjasmplus' "$proj/Makefile" || die "native build of a C project needs z88dk (zcc) on PATH"
+  ZX_SDK="$ZX_ROOT/sdk" exec make -C "$proj" "$@"
+fi
 if ! docker image inspect "$TOOLCHAIN_IMAGE" >/dev/null 2>&1; then
   # gone (e.g. pruned): rebuild it, usually seconds from Docker's build cache
   warn "toolchain image $TOOLCHAIN_IMAGE missing – rebuilding"

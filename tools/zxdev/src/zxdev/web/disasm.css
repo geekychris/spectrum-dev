@@ -1,0 +1,19 @@
+.dmain { grid-template-columns: minmax(0, 1fr) 340px; }
+@media (max-width: 1000px) { .dmain { grid-template-columns: minmax(0, 1fr); } }
+.scroller { height: calc(100vh - 150px); overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; font-family: var(--mono); font-size: 12px; position: relative; }
+#spacer { position: relative; }
+#rows { position: absolute; left: 0; right: 0; }
+.dl { display: flex; height: 18px; line-height: 18px; white-space: pre; cursor: default; }
+.dl:hover { background: color-mix(in srgb, var(--accent2) 10%, transparent); }
+.dl.sel { background: var(--cur); }
+.dl .bp { width: 16px; flex: none; text-align: center; cursor: pointer; color: var(--bp); }
+.dl .ad { width: 48px; flex: none; color: var(--accent2); }
+.dl .by { width: 120px; flex: none; color: var(--muted); overflow: hidden; }
+.dl .lb { width: 130px; flex: none; color: var(--ok); overflow: hidden; text-overflow: ellipsis; }
+.dl .tx { flex: none; width: 260px; overflow: hidden; }
+.dl .tx a { color: inherit; text-decoration: underline dotted; cursor: pointer; }
+.dl .cm { color: var(--muted); flex: 1; overflow: hidden; }
+.dl .src-trace .tx, .dl.trace .tx { font-weight: 600; }
+.dl.data .tx { color: var(--muted); }
+#xrefs .x { font-family: var(--mono); font-size: 12px; padding: 2px 0; cursor: pointer; border-bottom: 1px dashed var(--line); }
+#xrefs .x:hover { color: var(--accent2); }

@@ -77,3 +77,10 @@ curl -s -o screen.png "$B/api/screen.png?scale=2"
 
 `tools/zxdev/tests/test_remote.py` (`test_devbench`) checks these routes and
 `/mcp` on every `./zx selftest`.
+
+
+## Debugger, disassembler, walkthroughs
+
+`/debug` (source-level debugger), `/disasm` (disassembler), `/arcade` (Watch walkthrough). See docs/DEBUGGER.md,
+docs/DISASSEMBLER.md, docs/WALKTHROUGHS.md. Routes: `/api/debug/state|attach`, `/api/disasm/range|xrefs|annotate|export|coverage|upload`,
+`/api/walkthroughs`, `/api/walkthrough/{game}[/play]`, `/web/*.js|css`.

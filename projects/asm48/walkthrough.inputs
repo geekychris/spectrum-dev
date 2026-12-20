@@ -1,0 +1,7 @@
+# walkthrough script: ./zx walkthrough asm48 --record fills the screen_hash of every checkpoint
+{"frame": 0, "caption": "asm48 is a pure-assembly 48K program (sjasmplus): it starts at once from its snapshot"}
+{"frame": 60, "caption": "It logs asm48: ready and cycles the border colour every frame", "expect": "asm48: ready"}
+{"frame": 60, "checkpoint": "running", "screen_hash": "bcb8afbfd6de3be6905fb85e07db7b02"}
+{"frame": 120, "action": "press", "keys": "SPACE", "caption": "Press SPACE: the program reads half-row 7FFE and logs it"}
+{"frame": 150, "caption": "asm48: space is in the guest log", "expect": "asm48: space"}
+{"frame": 150, "checkpoint": "after-space", "screen_hash": "d61e8beb8e40fb8570041c71d32a8f99"}
