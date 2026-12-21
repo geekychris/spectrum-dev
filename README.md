@@ -376,3 +376,12 @@ licenses and are fetched at setup, not redistributed here:
 
 `./zx devbench` serves `/debug` (source-level debugger with rewind and hardware inspectors), `/disasm` and `/arcade`
 (Watch walkthrough). `./zx walkthrough <game>`. See docs/DEBUGGER.md, docs/DISASSEMBLER.md, docs/WALKTHROUGHS.md.
+
+## Retro Launcher
+
+[Retro Launcher](https://github.com/geekychris/retro-launcher), the full-screen
+menu for the retro machines, finds [`retro-launcher.toml`](retro-launcher.toml)
+when this repository is in its projects folder and shows the ZX Spectrum as a card:
+Enter boots `./zx arcade --no-build` (the arcade SD card), and its Power Engineer mode starts and links the DevBench
+(`./zx devbench --port 3580`) and its MCP endpoint. The file is a system descriptor; the format is
+in Retro Launcher's README ("Writing a system descriptor").
