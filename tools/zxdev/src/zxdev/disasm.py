@@ -306,6 +306,12 @@ def export_sjasmplus(lst: Listing, title: str = "") -> str:
     out.append("    DEVICE ZXSPECTRUMNEXT" if lst.z80n else "    DEVICE ZXSPECTRUM48")
     for a, n in sorted(lst.equs.items()):
         out.append(f"{n} EQU ${a:04X}")
+    # a label inside an instruction (a 16-bit constant that points there, hello48's ld hl,$8085)
+    # has no line of its own: give it its value
+    starts = {it.addr for it in lst.items}
+    for a, n in sorted(lst.labels.items()):
+        if a not in starts and lst.image.present(a):
+            out.append(f"{n} EQU ${a:04X}")
     prev_end = None
     for it in lst.items:
         if prev_end != it.addr:
