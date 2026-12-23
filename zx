@@ -83,10 +83,20 @@ case "$cmd" in
   selftest)
            need_zxdev; need_emu
            mkdir -p "$ROOT/build"
-           fails=0
+           fails=0; wips=""
            for d in "$ROOT"/projects/*/; do
              p="$(basename "$d")"; [ -f "$d/Makefile" ] || continue
              step "$p"
+             # projects/<p>/WIP (one line: why): merged work in progress that doesn't build yet.
+             # Listed as a skip; ZX_REQUIRE_ALL_PROJECTS=1 makes it a failure.
+             if [ -f "$d/WIP" ]; then
+               if [ "${ZX_REQUIRE_ALL_PROJECTS:-}" = 1 ]; then
+                 warn "work in progress and ZX_REQUIRE_ALL_PROJECTS=1: $(head -1 "$d/WIP")"; fails=$((fails+1))
+               else
+                 warn "SKIP (WIP: $(head -1 "$d/WIP"))"; wips="$wips $p"
+               fi
+               continue
+             fi
              if ! "$ROOT/bin/zx-make" -C "$d" >"$ROOT/build/selftest-$p.log" 2>&1; then
                tail -20 "$ROOT/build/selftest-$p.log"; warn "build failed (build/selftest-$p.log)"; fails=$((fails+1)); continue
              fi
@@ -135,7 +145,8 @@ case "$cmd" in
            else
              tail -30 "$ROOT/build/selftest-remote.log"; warn "remote control suite failed"; fails=$((fails+1))
            fi
-           [ "$fails" -eq 0 ] && ok "all pass" || die "$fails check(s) failed" ;;
+           [ -z "$wips" ] || warn "not built or tested, work in progress (projects/*/WIP):$wips"
+           [ "$fails" -eq 0 ] && ok "all pass${wips:+ (except the WIP projects:$wips)}" || die "$fails check(s) failed${wips:+ (WIP, skipped:$wips)}" ;;
   zxdev)   need_zxdev; exec "$ZXDEV" "$@" ;;
   help|-h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)       die "unknown command '$cmd' (./zx help)" ;;

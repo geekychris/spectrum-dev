@@ -32,7 +32,7 @@ static uint16_t atan_ratio(uint32_t a, uint32_t den)
     return atan_tab[t] + (t < 128 ? (uint16_t)(((atan_tab[t + 1] - atan_tab[t]) * f) >> 4) : 0);
 }
 
-int a3_atan2(int32_t x, int32_t y)
+int ap_atan2(int32_t x, int32_t y)
 {
     uint32_t ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
     uint16_t a;

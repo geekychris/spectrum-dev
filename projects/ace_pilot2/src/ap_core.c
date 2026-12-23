@@ -107,7 +107,7 @@ int ap_pop_event(APGame *g, APEvent *e)
 }
 
 /* ---------- the map ---------- */
-int ap_angle_to(fix dx, fix dz) { return a3_atan2(dx >> 4, dz >> 4); }
+int ap_angle_to(fix dx, fix dz) { return ap_atan2(dx >> 4, dz >> 4); }
 
 int32_t ap_river_z(int32_t x) { return 900 + ((350 * a3_sin((int)(x * 7))) >> 16); }
 int32_t ap_rail_z(int32_t x) { return AP_RAIL_Z + ((150 * a3_sin((int)(x * 9))) >> 16); }
@@ -703,7 +703,7 @@ unsigned ap_steer(const APGame *g, const Plane *p, fix tx, fix ty, fix tz, int h
 {
     fix dx = tx - p->x, dy = ty - p->y, dz = tz - p->z, hd = fhypot(dx, dz);
     int dyaw = sang(ap_angle_to(dx, dz) - p->yaw);
-    int want_pitch = sang(a3_atan2(dy >> 4, hd >> 4));
+    int want_pitch = sang(ap_atan2(dy >> 4, hd >> 4));
     int lim = hard ? 6400 : 4500, want_roll, bank = hard ? AP_BANK_MAX : 10000;
     int32_t alt = (p->y - ap_ground_y(p->x, p->z)) >> 16;
     unsigned in = AP_IN_THR_UP;
@@ -744,7 +744,7 @@ static int off_nose(const Plane *p, fix x, fix y, fix z)
 {
     fix dx = x - p->x, dy = y - p->y, dz = z - p->z;
     int ey = iabs(sang(ap_angle_to(dx, dz) - p->yaw));
-    int ep = iabs(sang(a3_atan2(dy >> 4, fhypot(dx, dz) >> 4) - p->pitch));
+    int ep = iabs(sang(ap_atan2(dy >> 4, fhypot(dx, dz) >> 4) - p->pitch));
     return ey > ep ? ey : ep;
 }
 
@@ -779,7 +779,7 @@ static void rear_gun(APGame *g, int idx)
         dx = ax - p->x; dy = ay - p->y; dz = az - p->z;
         sc += sc / 2;                   /* from a swaying cockpit */
         yaw = ap_angle_to(dx, dz) + (int)(ap_rand(g) % (uint32_t)(2 * sc)) - sc;
-        pitch = sang(a3_atan2(dy >> 4, fhypot(dx, dz) >> 4)) + (int)(ap_rand(g) % (uint32_t)(2 * sc)) - sc;
+        pitch = sang(ap_atan2(dy >> 4, fhypot(dx, dz) >> 4)) + (int)(ap_rand(g) % (uint32_t)(2 * sc)) - sc;
         spawn_bullet(g, idx, p->x, p->y + FX(3), p->z, yaw, pitch, AP_BULLET_V);
         p->rear_cd = 11;
     }
