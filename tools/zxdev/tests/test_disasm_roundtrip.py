@@ -37,7 +37,7 @@ def sjasm(args, cwd):
         cmd = ["sjasmplus", *args]
     elif shutil.which("docker"):
         cmd = ["docker", "run", "--rm", "-u", f"{os.getuid()}:{os.getgid()}", "-v", f"{TMP}:{TMP}",
-               "-w", str(cwd), "zx-dev-toolchain:1", "sjasmplus", *args]
+               "-w", str(cwd), dbfixture.toolchain_image(), "sjasmplus", *args]
     else:
         print("SKIP: test_disasm_roundtrip (no sjasmplus or docker)")
         sys.exit(0)

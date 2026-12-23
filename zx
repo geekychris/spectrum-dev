@@ -134,9 +134,12 @@ case "$cmd" in
                grep -E "FAIL|Error|error" "$ROOT/build/selftest-$t.log" | tail -20; warn "$t failed (build/selftest-$t.log)"; fails=$((fails+1))
              fi
            done
+           # every walkthrough must replay and match: a skip (not built) is a failure here
            for wt in "$ROOT"/projects/*/test_walkthrough.py; do
              [ -f "$wt" ] || continue
-             if "$PY" "$wt" >"$ROOT/build/selftest-walkthrough.log" 2>&1; then ok "walkthrough replay: $(basename "$(dirname "$wt")")"
+             # a WIP project's walkthrough is checked when it builds, a skip otherwise
+             req="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}"; [ -f "$(dirname "$wt")/WIP" ] && req=0
+             if ZX_REQUIRE_WALKTHROUGH_MATCH="$req" "$PY" "$wt" >"$ROOT/build/selftest-walkthrough.log" 2>&1; then ok "walkthrough replay: $(basename "$(dirname "$wt")")"
              else tail -10 "$ROOT/build/selftest-walkthrough.log"; warn "walkthrough replay failed: $wt"; fails=$((fails+1)); fi
            done
            step "sessions / remote control / MCP"

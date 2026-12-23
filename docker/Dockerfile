@@ -2,7 +2,7 @@
 # plus sjasmplus. Native arm64 and amd64 (no emulation needed).
 #
 #   scripts/build-toolchain-image.sh   builds this as zx-dev-toolchain:<N>
-ARG Z88DK_IMAGE=z88dk/z88dk:sha-1ead955
+ARG Z88DK_IMAGE=z88dk/z88dk:sha-a12bc07@sha256:d1fa353739b4c1a6f222c02a836950d7811564cc991c42d6c1dda39a8b7ed00a
 FROM ${Z88DK_IMAGE} AS z88dk
 
 FROM z88dk AS sjasm

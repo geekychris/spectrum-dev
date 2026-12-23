@@ -109,7 +109,9 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
 
   r="$(reason_both)"
   if [ -z "$r" ]; then ./zx build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; r="build failed"; }; fi
-  run_heavy "asm48 walkthrough replay" "$r" python projects/asm48/test_walkthrough.py
+  # once asm48 is built, its walkthrough must replay and match (ZX_REQUIRE_WALKTHROUGH_MATCH: no silent skip)
+  run_heavy "asm48 walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
+    python projects/asm48/test_walkthrough.py
 
   fi
   r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"

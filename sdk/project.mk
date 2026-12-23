@@ -51,6 +51,17 @@ else
 OPT ?= -SO3
 endif
 
+# A build made by another toolchain is thrown away: make's timestamps don't see a compiler change,
+# and `git clean -fd` keeps build/ (it is ignored), so a checkout that moved to a new z88dk image
+# linked the objects its old z88dk had made (cpc-dev #11). build/toolchain.id holds the versions
+# this build was made with.
+TOOLCHAIN_ID := $(shell zcc 2>&1 | head -1) / $(shell sjasmplus --version 2>&1 | head -1)
+ifneq ($(TOOLCHAIN_ID),$(shell cat $(BUILD)/toolchain.id 2>/dev/null))
+$(shell rm -rf $(OBJDIR) $(BUILD)/*.lib $(addprefix $(BUILD)/$(NAME).,tap nex bin sna map sym sld lst) \
+          $(BUILD)/$(NAME)_*.bin; \
+        mkdir -p $(BUILD) && printf '%s' '$(TOOLCHAIN_ID)' > $(BUILD)/toolchain.id)
+endif
+
 ifeq ($(ASSEMBLER),sjasmplus)
 # Pure assembly with sjasmplus: src/main.asm writes its own output with
 # SAVESNA / SAVETAP / SAVENEX (path build/$(NAME).<ext>, see projects/asm48).
