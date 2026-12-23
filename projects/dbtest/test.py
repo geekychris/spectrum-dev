@@ -52,9 +52,9 @@ with Emulator(machine="48k") as emu:
     check("source and function in the state", s["source"]["function"] == "_fib" and s["source"]["line"] == fib_line)
     check("call stack shows fib called from tick", any("tick" in (f.get("symbol") or "") for f in s["callstack"]), str(s["callstack"][:4]))
     sp = emu.regs()["SP"]
+    emu.delete()                    # the line's breakpoint would stop the step out in fib(n - 1)
     t.step_out()
     check("step out of fib returns to the caller", emu.regs()["SP"] > sp)
-    emu.delete()
     t.break_if("fib", "byte(counter) == 3")         # (sdcc passes n on the stack: use the global)
     r = t.dbg_resume(300)
     check("conditional breakpoint stops only when true", r["why"] == "breakpoint" and emu.peek16("counter") == 3, str(r))

@@ -4,7 +4,8 @@ CALL pushes the address after itself, so a stack word ``w`` is a return
 address when the instruction ending at ``w`` is CALL nn / CALL cc,nn (3 bytes:
 ``C4 CC D4 DC E4 EC F4 FC CD``) or RST n (1 byte, ``C7 CF .. FF``). Words that
 merely look like one are rejected when the call target is a known function
-that is not the one the frame above is running (``fn_of``).
+that is not the one the frame above is running (``fn_of``), and when a known
+function's caller would be a CALL outside every known function.
 
 Limits: interrupt frames, tail jumps (JP instead of CALL), pushed data that
 happens to follow a CALL, and code running in a different bank than the one
@@ -52,7 +53,11 @@ def build_callstack(regs: dict, read, name_of, fn_of=None, items: int = 8, line_
         if hit:
             call, target = hit
             tf = fn_of(target)
-            if inner is None or tf is None or tf == inner or target == pc:
+            # a known function is not called from code we know nothing of (the ROM, data): a
+            # word straddling the saved IX and a return address looked like a ROM CALL and hid
+            # the real caller (dbtest on z88dk sha-a12bc07)
+            stray = inner is not None and tf is None and fn_of(call) is None
+            if not stray and (inner is None or tf is None or tf == inner or target == pc):
                 fr = {"return": w, "call": call, "symbol": name_of(call), "sp": a}
                 if line_of and line_of(call):
                     fr["line"] = line_of(call)
