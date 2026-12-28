@@ -517,6 +517,35 @@ READMEs; docs/48k-vs-next.md.
 - [ ] 12.5 fps would need the view at ~1.2M T-states: a different renderer (rows front to
       back, all asm); the simulation alone is 21% of the CPU at 25 Hz.
 
+## RETROKIT-36: the four WIP projects (2026-12-28)
+
+Four projects merged as work in progress never linked (`projects/<p>/WIP`). All four are Next (`TARGET := zxn`)
+programs, so the shared support is Next banking; a plain 128K (port 0x7FFD at 0xC000) was not needed by any of them
+and is not in the kit yet.
+
+Shared support (done): `sdk/include/zxbank.h`, `sdk/src/next/zxbank.asm`, `sdk/project.mk`.
+- `BANKED := file.c:N` / `BANKED_BSS := file.c:N` in a project Makefile: the file's code, constants and initialised
+  data (or its uninitialised variables) in 16K bank N, linked at 0x0000 (project.mk passes `CRT_ORG_BANK_N = 2N << 16`),
+  each bank checked against its 16K; a change to the lists deletes the objects (`build/banks.id`; make doesn't see flag
+  changes).
+- `bank_call(bank, fn, arg)`: a resident trampoline (~40 bytes) that maps the bank at 0x0000-0x3FFF, calls
+  `uint16_t fn(uint16_t)` and puts back whatever slots 0-1 held (the ROM, or the caller's bank: one bank can call
+  another through it). `BANK_MAP(n)`, `BANK_ROM()`, `bank_mapped()`.
+- Every link prints the memory map: `memory: <p> resident 0x8000-0xNNNN (... free below 0xF000)` and one line per bank
+  or page with its size.
+- `projects/banktest`: two banks at 0x0000 called through the trampoline, a bank-to-bank call, a file's initialised
+  data in its bank, a 12K table in a bank, the ROM back after each call (ZX:DONE).
+- `./zx walkthrough` was missing from the `./zx` script (the CLI had it): added.
+
+Per project (choice, then the result):
+
+| Project | Choice | State |
+|---|---|---|
+| voxeltest | (a) banking: the 16K height map is all of bank 20 (`BANKED_BSS := heights.c:20`), mapped at 0x0000 while the landscape is made and drawn | its own PR, stacked on this one |
+| jump_quest_next | (a) banking (Next pages): the shared 48K logic stays resident, levels, music and the front end go to banks | RETROKIT ticket |
+| ridge_runner | (a) banking: more of the view and the ground into banks (it already banks rr_core.c and view.c by hand) | RETROKIT ticket |
+| ace_pilot2 | (a) banking: 63K of code, double what fits; the renderer and the rules in banks as ace_pilot does | RETROKIT ticket |
+
 ## Game candidates (survey)
 
 

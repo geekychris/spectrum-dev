@@ -50,6 +50,7 @@ case "$cmd" in
   devbench|ctl|sessions)
            need_zxdev; exec "$ZXDEV" "$cmd" "$@" ;;
   replay)  need_zxdev; need_emu; exec "$ZXDEV" replay "$@" ;;
+  walkthrough) need_zxdev; need_emu; exec "$ZXDEV" walkthrough "$@" ;;
   arcade)  need_zxdev; need_emu; exec "$ZXDEV" arcade "$@" ;;
   release) need_zxdev; need_emu; exec "$PY" "$ROOT/scripts/package_release.py" "$@" ;;
   run|serve|log|shot|symbols|video|record)
