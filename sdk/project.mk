@@ -108,6 +108,29 @@ OBJS := $(patsubst $(SRC_DIR)/%,$(OBJDIR)/%.o,$(SRCS)) $(EXTRA_OBJS)
 SDK_OBJS := $(patsubst $(SDK_DIR)/src/%,$(OBJDIR)/sdk/%.o,$(SDK_SRCS))
 SDK_LIB := $(BUILD)/zxsdk.lib
 
+# Banked builds (Next; sdk/include/zxbank.h): in the project Makefile, before the include,
+#   BANKED     := file.c:N ...   the file's code, constants and initialised data in 16K bank N
+#   BANKED_BSS := file.c:N ...   the file's uninitialised variables in bank N
+# each linked at 0x0000 (CRT_ORG_BANK_N = 2N << 16), run with the bank mapped at 0x0000-0x3FFF.
+# make doesn't rebuild an object when only its flags change: a change to these lists deletes the
+# objects (build/banks.id), as a toolchain change does.
+_zx_bfile = $(word 1,$(subst :, ,$(1)))
+_zx_bnum  = $(word 2,$(subst :, ,$(1)))
+$(foreach b,$(BANKED),$(eval $(OBJDIR)/$(call _zx_bfile,$(b)).o: EXTRA_CFLAGS += \
+  --codesegBANK_$(call _zx_bnum,$(b)) --constsegBANK_$(call _zx_bnum,$(b)) --datasegBANK_$(call _zx_bnum,$(b))))
+$(foreach b,$(BANKED_BSS),$(eval $(OBJDIR)/$(call _zx_bfile,$(b)).o: EXTRA_CFLAGS += --bsssegBANK_$(call _zx_bnum,$(b))))
+_ZX_BANKS := $(sort $(foreach b,$(BANKED) $(BANKED_BSS),$(call _zx_bnum,$(b))))
+ifneq ($(_ZX_BANKS),)
+ifneq ($(TARGET),zxn)
+$(error BANKED / BANKED_BSS are for TARGET := zxn)
+endif
+LDFLAGS += $(foreach n,$(_ZX_BANKS),-pragma-define:CRT_ORG_BANK_$(n)=$(shell echo $$(($(n) * 2 * 65536))))
+endif
+_ZX_BANKS_ID := $(strip $(BANKED)) / $(strip $(BANKED_BSS))
+ifneq ($(_ZX_BANKS_ID),$(shell cat $(BUILD)/banks.id 2>/dev/null))
+$(shell rm -rf $(OBJDIR) $(OUT); mkdir -p $(BUILD) && printf '%s' '$(_ZX_BANKS_ID)' > $(BUILD)/banks.id)
+endif
+
 .DEFAULT_GOAL := all
 all: $(OUT)
 	@echo "built $(OUT)"
@@ -145,6 +168,14 @@ $(OUT): $(OBJS) $(SDK_LIB) $(wildcard zpragma.inc)
 	     if [ -n "$(SIZE_WARN_ONLY)" ]; then \
 	       echo "warning: $(NAME): $${n#__} is $$((0x$$sz)) bytes, $$((0x$$sz - lim)) more than fits from 0x$$hd (what is past the end is read from whatever is mapped next)"; \
 	     else echo "error: $(NAME): $${n#__} is $$((0x$$sz)) bytes, $$((0x$$sz - lim)) more than fits from 0x$$hd"; rm -f $@; exit 1; fi; fi; done
+	@# The memory map, one line per part (resident code + data + BSS, each bank and page).
+	@m=$(BUILD)/$(NAME).map; v() { awk -v s="$$1" '$$1 == s {print $$3}' $$m | tr -d '$$'; }; \
+	 c=$$(v __CODE_head); e=$$(v __BSS_END_tail); d=$$(v __DATA_END_tail); \
+	 [ -n "$$e" ] && [ $$((0x$$d)) -gt $$((0x$$e)) ] && e=$$d; \
+	 if [ -n "$$c" ] && [ -n "$$e" ]; then echo "memory: $(NAME) resident 0x$$c-0x$$e ($$((0x$$e - 0x$$c)) bytes; $$((0xF000 - 0x$$e)) free below 0xF000)"; fi; \
+	 for s in $$(awk '$$1 ~ /^__(BANK|PAGE)_[0-9]+_size$$/ {print $$1}' $$m); do \
+	   n=$${s%_size}; sz=$$(v $$s); case $$n in __BANK_*) u=16384;; *) u=8192;; esac; \
+	   [ $$((0x$$sz)) -gt 0 ] && echo "memory: $(NAME) $${n#__} $$((0x$$sz)) of $$u bytes from 0x$$(printf %04X $$((0x$$(v $${n}_head) & 0xFFFF)))"; done; true
 
 # every object depends on all headers: simple and safe for small projects
 HDRS := $(wildcard $(SRC_DIR)/*.h) $(wildcard $(SDK_DIR)/include/*.h)

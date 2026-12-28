@@ -89,7 +89,9 @@ Details: docs/emulator-harness.md.
   of the subtraction was never loaded) and once emitted an impossible `ld iyl,l` for
   `z = ((int32_t)i << 7) + c->dz[side]` (assembler "syntax error" in the .asm line). Compare
   ported code with a host build (scairy_fun's tools/check_trace.sh) rather than trust it.
-- More code than 0x8000-0xEFFF: put files in banks with `--codesegBANK_n --constsegBANK_n
+- More code than 0x8000-0xEFFF on the Next: `BANKED := file.c:N` / `BANKED_BSS := file.c:N` in the Makefile
+  (sdk/include/zxbank.h: the flags, the link address, a size check, `bank_call` to call into a bank and put the old
+  mapping back; projects/banktest). By hand: put files in banks with `--codesegBANK_n --constsegBANK_n
   --datasegBANK_n --bsssegBANK_n` (`#pragma output CRT_ORG_BANK_n = (2n << 16) | addr` in
   zpragma.inc; 8K pages: `PAGE_n`, `(n << 16) | addr`) and map them before calling. SDK C
   modules can be banked the same way from a project Makefile (target-specific EXTRA_CFLAGS on
