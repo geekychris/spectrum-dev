@@ -33,8 +33,19 @@
 #include "nextcopper.h"
 #include "colring.h"
 #include "zxlog.h"
+#include "zxbank.h"
 
 #include "demo.h"
+
+/* ------------------------------------------------------------ memory (Makefile BANKED, sdk/include/zxbank.h)
+
+   0x0000-0x3FFF  bank 16: the logic (jq.c), its levels and the tune (the 48K project's), mapped for good
+                  once the ROM font is copied (IM 2: nothing needs the ROM after that);
+                  bank 17: the tile and sprite pictures (gfx_next.c), mapped only while tiles_init
+                  uploads them
+   0x8000-0xEFFF  this file, the SDK, the logic's variables (jq.c's BSS stays here) */
+#define BANK_LOGIC 16
+#define BANK_GFX   17
 
 /* ------------------------------------------------------------ tiles and palettes */
 
@@ -66,6 +77,7 @@ static void solid(uint8_t tile, uint8_t pen)
 static void tiles_init(void)
 {
     uint8_t i;
+    BANK_MAP(BANK_GFX);                     /* gfx_pal, gfx_tiles, gfx_sprites */
     tm_init();
     ZXN_WRITE_REG(0x4A, RGB8((gfx_pal[COL_SKY] >> 6) & 7, (gfx_pal[COL_SKY] >> 3) & 7,
                              (gfx_pal[COL_SKY] >> 1) & 3));       /* the fallback colour: the sky */
@@ -85,6 +97,7 @@ static void tiles_init(void)
     pal_load(2, gfx_pal, 16);               /* sprites: the same colours, pen 0 transparent */
     spl_init();
     spl_patterns(0, gfx_sprites, GFX_SPRITES);
+    BANK_MAP(BANK_LOGIC);                   /* the logic, from now on */
 }
 
 static void print(uint8_t col, uint8_t row, const char *s, uint8_t pal)
@@ -634,6 +647,7 @@ int main(void)
     memcpy(rom_font, (const void *)0x3D00, sizeof(rom_font));
     next_init();
     zx_border(INK_BLACK);
+    pal_set8(0, 16, L2_TRANSPARENT);         /* the border's ULA colour see-through: the sky (fallback) shows */
     ZXN_WRITE_REG(0x15, 0x01);                  /* sprites on, layer order S L U (sprites over the tilemap) */
     tiles_init();
     input_init();

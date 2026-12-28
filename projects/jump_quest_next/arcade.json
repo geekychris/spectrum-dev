@@ -1,0 +1,7 @@
+{
+  "title": "Jump Quest Next",
+  "ready": "jq: ready",
+  "description": "RJ and Dale's platformer on the Next: tilemap scrolling, hardware sprites, AY music; three levels.",
+  "controls": "O/P walk, Q or SPACE jump, Kempston",
+  "picture": "screenshots/play.png"
+}

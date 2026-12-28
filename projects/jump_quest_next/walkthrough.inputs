@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough jump_quest_next --record fills the screen_hash of every checkpoint
+{"frame": 0, "caption": "Jump Quest Next: RJ and Dale's platformer on the Spectrum Next (the 48K port's logic, banked)"}
+{"frame": 60, "caption": "The title: UP/DOWN players, LEFT/RIGHT picks RJ or Dale", "expect": "jq: title"}
+{"frame": 60, "checkpoint": "title", "screen_hash": "cabeea4a5b3752bd8b50fb89c17cd97a"}
+{"frame": 80, "action": "press", "keys": "SPACE", "caption": "FIRE starts a game as RJ"}
+{"frame": 120, "caption": "Level 1, the Office Park", "expect": "jq: start character=0 players=1 demo=0"}
+{"frame": 120, "checkpoint": "level1", "screen_hash": "69bf5f7b1caf3ca458fe0e9bb3811e34"}
+{"frame": 130, "action": "hold", "keys": "P", "caption": "P walks right: the view scrolls with the tilemap"}
+{"frame": 200, "action": "press", "keys": "Q", "caption": "Q jumps"}
+{"frame": 260, "action": "release", "caption": "Stop"}
+{"frame": 280, "checkpoint": "walked", "screen_hash": "995d6c45828b2355c08d28b04ffed774"}
+{"frame": 290, "action": "hold", "keys": "P", "caption": "On into the first beetle: a heart lost"}
+{"frame": 520, "action": "release"}
+{"frame": 540, "caption": "Hurt: health drops from three hearts", "expect": "health=2"}
+{"frame": 540, "checkpoint": "hurt", "screen_hash": "58ca79e8c4b4fc583c6170bba285b7a2"}
