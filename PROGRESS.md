@@ -543,8 +543,8 @@ Per project (choice, then the result):
 |---|---|---|
 | voxeltest | (a) banking: the 16K height map is all of bank 20 (`BANKED_BSS := heights.c:20`), mapped at 0x0000 while the landscape is made and drawn | its own PR, stacked on this one |
 | jump_quest_next | (a) banking (Next pages): the shared 48K logic stays resident, levels, music and the front end go to banks | RETROKIT ticket |
-| ridge_runner | (a) banking: more of the view and the ground into banks (it already banks rr_core.c and view.c by hand) | RETROKIT ticket |
-| ace_pilot2 | (a) banking: 63K of code, double what fits; the renderer and the rules in banks as ace_pilot does | RETROKIT ticket |
+| ridge_runner | (a) banking: the 16K voxel height map (ground.c's `ground_h`, most of the 28K BSS that overflows) to a bank, view buffers with it; rr_core.c and view.c already fit their banks | not a link problem only: main.c is still the view-timing prototype (no title, race end, game over or initials) and the voxel ground is compiled but not called; the heights and view.c can't both sit at 0x0000. RETROKIT-39 |
+| ace_pilot2 | (b) cut-down first, then (a): ap_core.c alone compiles to ~54.7K (32-bit maths through struct pointers); rewrite the bulky parts on locals / fix16 asm, then bank the rules and a renderer as ace_pilot does | main.c is still the `./zx new` template: no renderer or game yet. RETROKIT-40 |
 
 ## Game candidates (survey)
 
