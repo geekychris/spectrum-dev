@@ -134,16 +134,18 @@ col_loop:
     jp z,col_next
     ld (ytop),a
     ; the height: heights[(z >> 8 & 127) * 128 + (x >> 8 & 127)]
+    ; (the row's bit 0 goes to L bit 7; `and` clears the carry, so take x first: odd rows
+    ; read the row above when the carry was tested after an `and`)
+    ld a,(vpx + 1)
+    and 127
+    ld l,a
     ld a,(vpz + 1)
     and 127
     srl a                           ; H part, bit 0 -> carry
     ld h,a
-    ld a,(vpx + 1)
-    and 127
     jr nc,h_even
-    or 128
+    set 7,l
 h_even:
-    ld l,a
     ld e,(ix+VS_HEIGHTS)
     ld d,(ix+VS_HEIGHTS+1)
     add hl,de

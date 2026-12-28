@@ -1,0 +1,10 @@
+# walkthrough script: ./zx walkthrough voxeltest --record fills the screen_hash of every checkpoint
+{"frame": 0, "caption": "voxeltest: the SDK's voxel terrain (voxel.h) on the Next; the 16K height map lives in bank 20"}
+{"frame": 200, "caption": "The landscape is made and the first view drawn, front to back, column by column", "expect": "vox: shown 0"}
+{"frame": 200, "checkpoint": "view0", "screen_hash": "f2aaeb0a69e11942e7014ac2e0014036"}
+{"frame": 220, "action": "press", "keys": "SPACE", "caption": "SPACE: the second camera, turned to the right"}
+{"frame": 280, "caption": "View 1 matches the host's C reference checksum", "expect": "vox: shown 1"}
+{"frame": 280, "checkpoint": "view1", "screen_hash": "4b64fbc5cb91c08ded0cf75db25c922c"}
+{"frame": 300, "action": "press", "keys": "SPACE", "caption": "SPACE: the third camera, looking back down the road"}
+{"frame": 360, "caption": "The last view, then vox: done", "expect": "vox: done"}
+{"frame": 360, "checkpoint": "view2", "screen_hash": "37b63ac9934603ad48f7ff1df551dd19"}
