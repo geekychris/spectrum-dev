@@ -59,7 +59,9 @@ class DebugInfo:
             if kind != "addr":
                 continue
             if name.startswith(("__C_LINE_", "__ASM_LINE_")):
-                mm = re.match(r"(.+):(\d+)$", src)
+                # "main.c:24", or (z88dk 2.3+, zcc -debug) "main.c::fib::10000::142:24":
+                # file::function::scope level::?:line
+                mm = re.match(r"(.+?)(?:::.*)?:(\d+)$", src)
                 if mm:
                     self._add_line(addr & 0xFFFF, mm.group(1), int(mm.group(2)))
                 continue

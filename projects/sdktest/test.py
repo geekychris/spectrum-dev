@@ -217,8 +217,17 @@ for machine in ("48k", "128k"):
         for k in "BOT":                                   # 2-frame taps (a real press is longer);
             e.press(k, hold_frames=2, release_frames=1)   # the loop reads every 3rd frame only
         check("initials editor: quick taps latched (hs_edit)", e.run_until("sdk: hs edit name=BOT", 30))
+        check("reaches the Kempston latch check", e.run_until("sdk: kemp ready", 30))
+        e.hold("FIRE")
         check("runs to the input stage", e.run_until("sdk: input ready", 100))
+        e.release()
+        kl = re.findall(r"sdk: kemp first=\w+ again=\w+", e.log(0))
+        check("latched Kempston: a press input_read saw first is marked for the sampler, not reported twice"
+              " (input.c's input_last_kemp update, zsdcc -SO3 rule z88dk-606e)",
+              kl == ["sdk: kemp first=10 again=00"], kl)
         log = e.log(0)
+        check("zsdcc -SO3: g |= a & ~b, g |= 9 << n, g &= ~(1 << n) on globals (rule z88dk-606e, fixed in z88dk 96e3033)",
+              "sdk: zsdcc606e 51 26 fb" in log, [l for l in log.splitlines() if "zsdcc606e" in l])
         check("fix_mul / fix_div", val(log, "fix_mul") == "768" and val(log, "fix_div") == "384"
               and val(log, "fix_div2") == "-384,64,-512", log.splitlines()[0])
         sin = lambda a: round(math.sin(2 * math.pi * a / 256) * 256)

@@ -111,8 +111,10 @@ part). Tests: `projects/sdktest` (48K/128K), `projects/nextruntest` (`l2wrun`, `
 
 ## Toolchain
 
-`bin/zx-make` runs `make` in the `zx-dev-toolchain:1` image (official
-`z88dk/z88dk` image, pinned, plus sjasmplus 1.24.0; native arm64/amd64). The
+`bin/zx-make` runs `make` in the `zx-dev-toolchain:2` image (official
+`z88dk/z88dk:sha-a12bc07` image, pinned by digest, plus sjasmplus 1.24.0; native arm64/amd64).
+A build records the toolchain's versions in `build/toolchain.id` and throws its objects, library
+and outputs away when they change (make's timestamps don't see a new compiler). The
 repo is mounted at `/work`, so `ZX_SDK` is `/work/sdk` inside the container.
 Projects outside the repo work too (mounted at `/project`; keep
 `ZX_SDK ?= ...` in their Makefile).

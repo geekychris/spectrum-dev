@@ -254,7 +254,11 @@ with Emulator(machine="next") as e:
     check("the second flood: another catch", log.count("ev save") >= 2)
     check("the tow truck puts the car back", "ev respawn" in log)
     check("the cockpit view", "view cockpit" in log and "view chase" in log)
-    check("arrived at the marina", "ev arrived" in log)
+    # drive() stops when it reads GS_ARRIVED in `world`; the main loop logs the event a frame or
+    # so later (game_events), so the line may not be in the log yet
+    now = "ev arrived" in log
+    check("arrived at the marina", now or g.until("ev arrived", 50))
+    print(f"  (arrival logged {'by' if now else 'after'} the frame drive() saw it)")
     g.mark()
     g.run(60)
     e.screenshot(SHOTS / "arrived.png")

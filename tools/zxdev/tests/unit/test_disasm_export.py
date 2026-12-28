@@ -27,6 +27,14 @@ def test_export_labels_regions_honoured():
     assert "call helper    ; go" in out
 
 
+def test_label_inside_an_instruction_gets_its_value():
+    # ld hl,$8004 points into the second byte of `ld a,5` (3e 05 at 8003): no line starts there
+    img = Image.flat(0x8000, bytes.fromhex("210480 3e05 c9"))
+    out = export_sjasmplus(analyze(img, entries=[0x8000]))
+    assert "ld hl,L_8004" in out and "L_8004 EQU $8004" in out
+    assert "L_8004:" not in out
+
+
 def test_z80n_device_header():
     l = analyze(Image.flat(0x8000, bytes.fromhex("ed23c9")), entries=[0x8000], z80n=True)
     out = export_sjasmplus(l)

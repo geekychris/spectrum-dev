@@ -159,7 +159,7 @@ Details: docs/emulator-harness.md.
   emulator PID in zxh-status before using a port. The intermittent "did not open ZRCP"
   was never reproduced (40 parallel starts at load 22 all fine); see PROGRESS.md.
 - Docker images that no container uses get pruned on this machine: a stopped
-  `zx-dev-toolchain-keep` container pins ours, and bin/zx-make rebuilds a missing image.
+  `zx-dev-toolchain-keep-<N>` container (one per image version) pins ours, and bin/zx-make rebuilds a missing image.
 - Memory zones: 128K RAM bank N is zone 0 offset N*16384; the Next's RAM page N is
   zone 0 offset 0x40000 + N*8192 (ROMs sit below). Palettes come back as 9-bit RGB333.
 - Banked symbols (z88dk BANK_n/PAGE_n sections) are linked at bank << 16 | address:
@@ -385,6 +385,23 @@ Details: docs/emulator-harness.md.
 - zsdcc compiled `isr_pressed |= b & ~isr_held;` (volatile globals) as `isr_pressed |= 0`: the
   `b & ~isr_held` term was dropped and no press was ever latched. Write such updates through locals
   (Lander 3D's game_sample) and read the `zcc -S` output of interrupt code.
+- That was z88dk's -SO3 peephole rule `z88dk-606e` (also 397k3, 414d): `g |= expr` with expr computed
+  into A and `g` a static or global turned `ld c,a / ld a,(_g) / or a,c` into `ld a,(_g) / or a,a`
+  (input.c's latched Kempston update, cpc-dev's input latch and ay_off). z88dk 96e3033 fixed it;
+  zx-dev-toolchain:2 (z88dk sha-a12bc07) has the fix and sdktest's `zsdcc606e` line guards it
+  (`51 26 fb`; `1 2 fb` on :1). The sign in `zcc -S` output: `ld a,(_g)` / `or a,a` / `ld (_g),a`.
+  Safe on any compiler: `t = g; g = t | expr;`, a table for variable shifts, or `__asm`.
+- Still wrong on sha-a12bc07 (seen in mtx-dev, 2026-12-22): a variable shift in a loop that also calls
+  a function compiled as if the count were 0 (`0x80 >> n` gave 0x80): use a bit table (`bitv[n & 7]`).
+  A loop counter kept in IY while the code subtracted its never-written stack slot (`n = 0; while (d >=
+  100) { d -= 100; n++; } x -= n;`): count into the target itself. When a loop's effect is missing,
+  read the generated asm, and check such loops in a test.
+- A new toolchain: bump TOOLCHAIN_IMAGE in scripts/lib.sh. project.mk keeps the compiler's versions in
+  `build/toolchain.id` and deletes the objects, SDK library and outputs when they change (make's
+  timestamps don't see a compiler change, and the stale objects linked into programs that matched no
+  recording). Re-stamp from a fresh clone: `./zx selftest` there (ZX_REQUIRE_WALKTHROUGH_MATCH=1 is its
+  default: a walkthrough that can't replay is a failure, not a skip), commit the screenshots it writes,
+  and `git status` must stay clean on a second fresh run.
 - LDI/LDIR count BC down: a pointer kept in BC across an LDI copy is gone (Lander 3D's vf_seg).
 - At 28 MHz ZEsarUX's T-states for the Next ran ~1.5-2x what instruction counts predicted
   (Lander 3D's measured routines): measure with breakpoints (tools/timefn.py) before planning a budget.

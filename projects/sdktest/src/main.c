@@ -17,6 +17,20 @@
 #include "gridmove.h"
 #include "shadow48.h"
 
+/* zsdcc -SO3 rule z88dk-606e (z88dk before 96e3033): `g |= expr` with expr computed into A came
+   out as `g |= g` (input.c's Kempston update lost its edges). The volatile inputs keep the
+   compiler from folding the values; the toolchain must compute all three. */
+uint8_t zs_or_and, zs_or_shift, zs_and_shift;
+volatile uint8_t zs_a, zs_b, zs_n;
+
+static void zsdcc_606e(void)
+{
+    uint8_t a = zs_a, b = zs_b, n = zs_n;
+    zs_or_and |= a & ~b;
+    zs_or_shift |= (uint8_t)(9 << n);
+    zs_and_shift &= (uint8_t)~(1 << n);
+}
+
 #define FRAMES frame_ticks       /* counted by the SDK's IM 2 handler */
 
 /* a 16x4 test sprite: a bar with a notch */
@@ -132,6 +146,10 @@ int main(void)
     ay_init();
     if (ay_present) input_fast();            /* the 128K pass checks the table decoder */
 
+    zs_or_and = 0x01; zs_or_shift = 0x02; zs_and_shift = 0xFF;
+    zs_a = 0x5A; zs_b = 0x0F; zs_n = 2;
+    zsdcc_606e();
+    zx_log("sdk: zsdcc606e %x %x %x\n", (int)zs_or_and, (int)zs_or_shift, (int)zs_and_shift);
     zx_log("sdk: fix_mul=%d fix_div=%d sin64=%d cos0=%d sin192=%d sin32=%d\n",
            fix_mul(FIX(1.5), FIX(2)), fix_div(FIX(3), FIX(2)), fix_sin(64), fix_cos(0),
            fix_sin(192), fix_sin(32));
@@ -290,6 +308,23 @@ int main(void)
             r = hs_edit_step(&ed);
         }
         zx_log("sdk: hs edit name=%s\n", ed.name);
+    }
+    /* a Kempston press input_read() finds before the interrupt has sampled it is marked in the
+       sampler's view (input_last_kemp), so the interrupt doesn't latch it as a new press and the
+       next read doesn't report it again. zsdcc -SO3 (rule z88dk-606e) compiled that update in
+       input.c to `input_last_kemp |= input_last_kemp`. test.py holds Kempston fire here. */
+    {
+        uint8_t first, again;
+        zx_log("sdk: kemp ready\n");
+        frame_hook = 0;                      /* no sampling: this read sees the press first */
+        while (!(input_read() & IN_FIRE)) frame_wait();
+        first = input_pressed();
+        frame_hook = input_sample;
+        frame_wait();
+        frame_wait();
+        input_read();
+        again = input_pressed();
+        zx_log("sdk: kemp first=%02x again=%02x\n", (int)first, (int)again);
     }
     input_latch(0);
     frame_hook = 0;

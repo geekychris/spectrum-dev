@@ -17,6 +17,14 @@ docs) — **done**. Porting games is phase 2.
       commands; macOS main-thread fixes for window sessions.
 - [x] Native macOS arm64 build with Homebrew SDL2 (configure patch).
 - [x] Toolchain image zx-dev-toolchain:1 = z88dk/z88dk:sha-1ead955 + sjasmplus 1.24.0.
+- [x] 2026-12-23: zx-dev-toolchain:2 = z88dk/z88dk:sha-a12bc07 (digest-pinned) + sjasmplus 1.24.0, as
+      cpc-dev #11 and mtx-dev #8: z88dk 96e3033 fixed -SO3 peephole rules z88dk-606e, 397k3 and 414d
+      (`g |= expr` with expr in A came out as `g |= g`). sdktest's `zsdcc606e` check fails on :1
+      (`1 2 fb`) and passes on :2 (`51 26 fb`); build/toolchain.id makes a build made by another
+      toolchain start again; `./zx selftest` and pr-check set ZX_REQUIRE_WALKTHROUGH_MATCH=1.
+      input.c's latched Kempston update (`input_last_kemp |= kn & ~kemp_prev`, the same bug) reads
+      the global into a local first (`t = g; g = t | x`; asm cost sky_knights the 6 bytes it
+      doesn't have below 0xF000); sdktest checks a press input_read saw first is not reported twice.
 - [x] Python host `zxdev`: Emulator, ZRCP client, symbols (.map/.sym),
       keys, sessions + registry, CLI, MCP server (42 tools, stdio + HTTP),
       DevBench (web UI + REST).

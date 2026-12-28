@@ -16,9 +16,11 @@ ZESARUX_COMMIT="0bb4277d714128311d78bc0625fb12ae8308899a"   # tag ZEsarUX-13.0
 
 # Toolchain image: z88dk (pinned image tag) + sjasmplus (pinned git tag).
 # Bump TOOLCHAIN_IMAGE's number whenever docker/Dockerfile changes.
-Z88DK_IMAGE="z88dk/z88dk:sha-1ead955"
+# sha-a12bc07 (2026-12-14) has z88dk 96e3033's -SO3 peephole fixes (rules z88dk-606e, 397k3, 414d:
+# `g |= expr` with expr in A came out as `g |= g`); pinned by tag and digest.
+Z88DK_IMAGE="z88dk/z88dk:sha-a12bc07@sha256:d1fa353739b4c1a6f222c02a836950d7811564cc991c42d6c1dda39a8b7ed00a"
 SJASMPLUS_REF="v1.24.0"
-TOOLCHAIN_IMAGE="zx-dev-toolchain:1"
+TOOLCHAIN_IMAGE="zx-dev-toolchain:2"
 
 THIRD_PARTY="$ZX_ROOT/third_party"
 ZESARUX_DIR="$THIRD_PARTY/zesarux"

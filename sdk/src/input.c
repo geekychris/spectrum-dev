@@ -96,7 +96,7 @@ uint8_t input_read(void)
         b |= kemp_bits(kn);
     }
     if (latching) {
-        uint8_t edges[8], ke;
+        uint8_t edges[8], ke, ke2;
         intrinsic_di();
         for (i = 0; i < 8; i++) {
             edges[i] = input_edge_rows[i];
@@ -109,7 +109,13 @@ uint8_t input_read(void)
         }
         ke = input_edge_kemp;
         input_edge_kemp = 0;
-        input_last_kemp |= kn & ~kemp_prev;
+        /* input_last_kemp |= kn & ~kemp_prev, through a local: zsdcc -SO3 (rule z88dk-606e, z88dk
+           before 96e3033) compiled the plain `|=` to `input_last_kemp |= input_last_kemp`, so a
+           Kempston press this read found first came back as a second press from the interrupt's
+           edges at the next read (cpc-dev #9 and mtx-dev #3 had the same bug). sdktest checks it
+           (and that the toolchain has the fix). */
+        ke2 = input_last_kemp;
+        input_last_kemp = ke2 | (kn & ~kemp_prev);
         intrinsic_ei();
         /* a press = a key that went down since the last read, even if it is
            down again now after a release the read didn't see */

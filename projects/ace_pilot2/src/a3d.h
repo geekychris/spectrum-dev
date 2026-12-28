@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "a3d_fix.h"
 
-int a3_atan2(int32_t x, int32_t y);    /* the angle of (x, y) from +y towards +x, 16-bit */
+int ap_atan2(int32_t x, int32_t y);    /* amiga3d's a3_atan2 (named apart from fix16.h's, whose declaration differs): the angle of (x, y) from +y towards +x, 16-bit */
 int32_t a3_hypot(int32_t x, int32_t y); /* sqrt(x x + y y), |x|, |y| < 2^30 */
 uint32_t a3_rand(uint32_t *state);
 fix fhypot3(fix a, fix b, fix c);		/* a3d_fix.c */

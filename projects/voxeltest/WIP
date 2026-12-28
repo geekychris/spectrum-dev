@@ -1,0 +1,1 @@
+voxeltest (8e7b2ea, Ridge Runner's voxel terrain test) doesn't link: its variables end at 0xF81E, 2,078 bytes into frame_init's IM 2 table at 0xF000; it needs its tables moved to a bank.

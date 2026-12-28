@@ -1,0 +1,1 @@
+Ridge Runner (b82453e, 8e7b2ea) is unfinished: 44,824 bytes of code from 0x8000 (CODE ends at 0x12F18, past 0xFFFF; 32K fits there); it needs banking (Next pages) before it builds.

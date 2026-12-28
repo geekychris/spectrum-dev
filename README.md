@@ -99,7 +99,7 @@ $EDITOR projects/mygame/src/main.c
 
 1. **Toolchain.** The official [z88dk](https://github.com/z88dk/z88dk) image
    (pinned) plus [sjasmplus](https://github.com/z00m128/sjasmplus), built
-   into `zx-dev-toolchain:1`; native on arm64 and amd64. C builds with zsdcc
+   into `zx-dev-toolchain:2` (z88dk `sha-a12bc07`, pinned by digest); native on arm64 and amd64. C builds with zsdcc
    and newlib produce a `.tap` (48K, autoloads) or `.nex` (Next) plus a
    `.map`.
 2. **Emulator.** ZEsarUX 13.0 at a pinned commit, built natively. It already

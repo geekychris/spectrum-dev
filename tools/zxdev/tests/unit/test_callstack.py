@@ -43,6 +43,17 @@ def test_wrong_function_rejected():
     assert len(out) == 1
 
 
+def test_rom_call_lookalike_skipped():
+    # SP: [saved IX 0x8C44][ret into main 0x8007]; the word at SP+1 (0x078C) follows a CALL at
+    # 0x0789 ("ROM"): a known function (fib) is not called from code outside every known function
+    m = dict(MEM)
+    m.update({0x0789: 0xCD, 0x078A: 0x00, 0x078B: 0x00})
+    m.update({0xFF00: 0x44, 0xFF01: 0x8C, 0xFF02: 0x07, 0xFF03: 0x80})
+    rd = lambda a: m.get(a & 0xFFFF, 0)
+    out = build_callstack({"PC": 0x8030, "SP": 0xFF00}, rd, name_of, fn_of)
+    assert [f["call"] for f in out[1:]] == [0x8004]
+
+
 def test_ix_chain():
     r = mem_with({0xE000: 0xE010, 0xE002: 0x8027, 0xE010: 0, 0xE012: 0x8007})
     fr = ix_frames(0xE000, r, name_of)
