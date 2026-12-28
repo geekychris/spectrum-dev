@@ -3,7 +3,6 @@
 #include "scene.h"
 #include "fix16.h"
 
-int8_t heights[128 * 128];
 uint8_t colours[32 * 32];
 static int16_t mid[128];
 static uint8_t stripe[128];

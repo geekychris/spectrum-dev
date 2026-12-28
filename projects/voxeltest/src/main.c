@@ -10,6 +10,9 @@
 #include "zxlog.h"
 #include "voxel.h"
 #include "scene.h"
+#include "zxbank.h"
+
+#define HEIGHTS_BANK 20                 /* Makefile: BANKED_BSS := heights.c:20 */
 
 static uint16_t sum_rows(void)
 {
@@ -33,13 +36,15 @@ int main(void)
     next_init();
     l2_init();
     frame_init();
+    BANK_MAP(HEIGHTS_BANK);             /* the height map, at 0x0000 from now on */
     scene_make();
     zx_log("vox: ready\n");
     for (k = 0; k < SCENE_VIEWS; k++) {
         uint16_t t0, t1;
         uint8_t f0;
         scene_view(k);
-        l2_clear(0);
+        l2_clear(0);                    /* gives slots 0-1 back to the ROM */
+        BANK_MAP(HEIGHTS_BANK);
         frame_wait();
         f0 = frame_ticks;
         t0 = raster();
