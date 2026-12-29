@@ -1,0 +1,18 @@
+# walkthrough script: ./zx walkthrough stakattack --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "stak: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "e4b253c34e7a2e180a1bc8773221b0d3"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts a game"}
+{"frame": 300, "expect": "stak: state=1"}
+{"frame": 330, "checkpoint": "start", "screen_hash": "f57ef42128c13b810c98c53b6bb37f9c"}
+{"frame": 350, "action": "press", "keys": "Q", "caption": "Q rotates and O/P move the falling piece; SPACE slams it down"}
+{"frame": 380, "action": "press", "keys": "P"}
+{"frame": 400, "action": "press", "keys": "SPACE"}
+{"frame": 440, "expect": "stak: lock score=24"}
+{"frame": 450, "action": "press", "keys": "O"}
+{"frame": 480, "action": "press", "keys": "SPACE"}
+{"frame": 520, "expect": "stak: lock score=54"}
+{"frame": 540, "action": "press", "keys": "A"}
+{"frame": 560, "action": "press", "keys": "SPACE"}
+{"frame": 600, "expect": "stak: lock score=77"}
+{"frame": 800, "caption": "Three pieces locked"}
+{"frame": 800, "checkpoint": "stacked", "screen_hash": "2f6a58299f1607ac77374ff8dc1d9d5c"}

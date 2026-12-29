@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough tank_duel --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "td: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "e01bb5b53be3dd1b7b5e2913c0d87198"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts round 1"}
+{"frame": 300, "expect": "td: start round=1 enemies=2"}
+{"frame": 380, "checkpoint": "round1", "screen_hash": "bf9d5e902fd41a555cd5fc31fae2ff9d"}
+{"frame": 420, "action": "press", "keys": "B", "caption": "B hands the tank to the autopilot"}
+{"frame": 450, "expect": "td: autoplay=1"}
+{"frame": 600, "caption": "The autopilot destroys the enemies and clears the round", "expect": "td: clear score=1000"}
+{"frame": 600, "checkpoint": "cleared", "screen_hash": "6c4feef427f90c914f8bb08682d1770f"}
+{"frame": 850, "caption": "Round 2 is under way", "expect": "td: round score=1000 round=2"}
+{"frame": 850, "checkpoint": "round2", "screen_hash": "6936fe84402580d111260975d48cd3c1"}
