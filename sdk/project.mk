@@ -177,23 +177,27 @@ $(OUT): $(OBJS) $(SDK_LIB) $(wildcard zpragma.inc)
 	   n=$${s%_size}; sz=$$(v $$s); case $$n in __BANK_*) u=16384;; *) u=8192;; esac; \
 	   [ $$((0x$$sz)) -gt 0 ] && echo "memory: $(NAME) $${n#__} $$((0x$$sz)) of $$u bytes from 0x$$(printf %04X $$((0x$$(v $${n}_head) & 0xFFFF)))"; done; true
 
+# ZX_OBJ_CACHE=<dir>: projects share the SDK's C objects (tools/objcache.py; pr-check sets it)
+SDK_CC = $(if $(ZX_OBJ_CACHE),ZX_TOOLCHAIN_ID='$(TOOLCHAIN_ID)' python3 $(SDK_DIR)/tools/objcache.py)
+
 # every object depends on all headers: simple and safe for small projects
 HDRS := $(wildcard $(SRC_DIR)/*.h) $(wildcard $(SDK_DIR)/include/*.h)
 
 $(OBJDIR)/%.c.o: $(SRC_DIR)/%.c $(HDRS) | $(OBJDIR)
 	zcc $(CFLAGS) -c $< -o $@
 
-$(OBJDIR)/%.asm.o: $(SRC_DIR)/%.asm | $(OBJDIR)
-	zcc $(CFLAGS) -c $< -o $@
+# binasm.py: z80asm needs about 10 KB of memory per byte of BINARY data; same object, without that
+$(OBJDIR)/%.asm.o: $(SRC_DIR)/%.asm $(SDK_DIR)/tools/binasm.py | $(OBJDIR)
+	python3 $(SDK_DIR)/tools/binasm.py $< $@ -- zcc $(CFLAGS) -c
 
 $(OBJDIR)/sdk/%.c.o: $(SDK_DIR)/src/%.c $(HDRS) | $(OBJDIR)/sdk
-	zcc $(CFLAGS) -c $< -o $@
+	$(SDK_CC) zcc $(CFLAGS) -c $< -o $@
 
 $(OBJDIR)/sdk/%.asm.o: $(SDK_DIR)/src/%.asm | $(OBJDIR)/sdk
 	zcc $(CFLAGS) -c $< -o $@
 
 $(OBJDIR)/sdk/next/%.c.o: $(SDK_DIR)/src/next/%.c $(HDRS) | $(OBJDIR)/sdk/next
-	zcc $(CFLAGS) -c $< -o $@
+	$(SDK_CC) zcc $(CFLAGS) -c $< -o $@
 
 $(OBJDIR)/sdk/next/%.asm.o: $(SDK_DIR)/src/next/%.asm | $(OBJDIR)/sdk/next
 	zcc $(CFLAGS) -c $< -o $@
