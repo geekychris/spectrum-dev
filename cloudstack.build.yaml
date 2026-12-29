@@ -12,6 +12,8 @@
 # projects/asm48/test_walkthrough.py and test.py, tests/ui/ with Playwright) must run and pass here. The programs (asm48,
 # hello48, sdktestnext, dbtest) are built first, so the round trip covers them. Every other project with a
 # walkthrough.inputs is then built and its test_walkthrough.py replayed (WALKTHROUGH.md lists those without one).
+# Those games build and replay PRCHECK_PARALLEL (4) at a time and share the SDK's C objects for the run
+# (sdk/tools/objcache.py). Cold, on 4 CPUs, the builds alone take about 22 minutes: give this step at least 45.
 #
 # The log gives the count for each row, any skips inside a passing suite, and every test file the gate does not run with the
 # reason (the projects' own game tests are run by `./zx selftest`).
