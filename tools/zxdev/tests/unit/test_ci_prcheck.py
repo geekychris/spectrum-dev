@@ -56,7 +56,10 @@ def test_failing_stage1_fails(tmp_path):
     assert r.returncode == 1
 
 
-ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,asm48 test,ui"
+# every game with a walkthrough, discovered as the script does it
+WALKTHROUGHS = sorted(p.parent.name for p in (ROOT / "projects").glob("*/walkthrough.inputs"))
+ALL_HEAVY = ",".join(["debugger", "disasm round trip", "disasm coverage", "dbtest", "asm48 test", "ui",
+                      *(f"{g} walkthrough replay" for g in WALKTHROUGHS)])
 
 
 def test_allowed_skip_is_reported_but_not_fatal_in_strict(tmp_path):
@@ -195,6 +198,30 @@ def test_c_build_failure_fails_gate(tmp_path, project):
     assert any("projects/dbtest/test.py" in c for c in calls) == (project != "dbtest")
 
 
+def test_every_walkthrough_is_built_and_replayed(tmp_path):
+    r, calls = _c_run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP" not in r.stdout
+    for g in WALKTHROUGHS:
+        build = next(i for i, c in enumerate(calls) if c == f"zx build {g}" or c.startswith(f"zx build {g} "))
+        replay = next(i for i, c in enumerate(calls) if f"projects/{g}/test_walkthrough.py" in c)
+        assert build < replay, g
+
+
+def test_near_memory_limit_build_is_serial(tmp_path):
+    r, calls = _c_run(tmp_path)
+    assert "zx build lander_3d" in calls
+    assert any(re.fullmatch(r"zx build dot_chase -j\d+", c) for c in calls)
+
+
+def test_walkthrough_build_failure_fails_gate(tmp_path):
+    r, calls = _c_run(tmp_path, failing="dot_chase")
+    assert r.returncode == 1
+    assert "FAIL: build dot_chase" in r.stdout
+    assert not any("projects/dot_chase/test_walkthrough.py" in c for c in calls)
+    assert any("projects/emberkeep/test_walkthrough.py" in c for c in calls)
+
+
 def test_verify_has_no_allow_skip():
     verify = next(ln for ln in (ROOT / "cloudstack.build.yaml").read_text().splitlines() if ln.strip().startswith("verify:"))
     assert "PRCHECK_STRICT=1" in verify
@@ -234,7 +261,8 @@ def test_every_test_file_is_run_or_listed(tmp_path):
     r = run(tmp_path)
     gate = {"sdk/tools/test_tools.py", "projects/dbtest/test.py", "projects/asm48/test.py", "projects/asm48/test_walkthrough.py",
             "tools/zxdev/tests/test_debugger.py", "tools/zxdev/tests/test_disasm_roundtrip.py",
-            "tools/zxdev/tests/test_disasm_coverage.py"}
+            "tools/zxdev/tests/test_disasm_coverage.py",
+            *(f"projects/{g}/test_walkthrough.py" for g in WALKTHROUGHS)}
     listed = dict(re.findall(r"^not run: (\S+\.py) \((.+)\)$", r.stdout, re.M))
     found = set()
     for top in ("projects", "sdk", "tools/zxdev/tests"):

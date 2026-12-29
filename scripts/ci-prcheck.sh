@@ -3,7 +3,7 @@
 #
 #   stage 1 (always, hard fail): zxdev unit tests + sdk/tools tests
 #   stage 2 (heavy): debugger / disassembler round trip / coverage, dbtest, asm48 walkthrough replay and test,
-#     Playwright UI tests.
+#     the build and walkthrough replay of every other project with a walkthrough.inputs (not WIP), Playwright UI tests.
 #     Each runs only if its toolchain is present (sjasmplus, z88dk, or a working docker daemon; the built ZEsarUX; Playwright+Chromium),
 #     otherwise it prints "SKIP: <name> (<reason>)". Nothing here needs a docker daemon or requests docker-cli.
 #
@@ -12,6 +12,7 @@
 # PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when Chromium's launch log (build/ui/chromium-launch.log) shows
 #                   "error while loading shared libraries" (or ci-provision.sh's ldd marker is non-empty). Needs root to fix: CS-821.
 #                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
+# PRCHECK_JOBS=N     make -j for the walkthrough builds (default 4)
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows none.
 # The log shows what ran: each PASS row carries its count, skips inside a passing suite are printed as "partial skip:",
@@ -161,6 +162,26 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   run_heavy "asm48 walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
     python projects/asm48/test_walkthrough.py
   run_heavy "asm48 test" "$r" python projects/asm48/test.py
+
+  # every other walkthrough: build the game, replay it (a new walkthrough.inputs is gated without editing this script).
+  # One game at a time: the builds are memory-hungry and emulators share ports.
+  for d in $(printf '%s\n' projects/*/walkthrough.inputs | LC_ALL=C sort); do
+    g="$(basename "$(dirname "$d")")"
+    [ "$g" = asm48 ] && continue
+    [[ "$g" =~ ^[A-Za-z0-9_-]+$ ]] || { fail "walkthrough: bad project name" /dev/null; continue; }
+    [ -f "projects/$g/WIP" ] && continue
+    GATE_FILES+=("projects/$g/test_walkthrough.py")
+    r="$(reason_both)"; [ -z "$r" ] && ! have_c && r="missing z88dk zcc (scripts/ci-provision.sh)"
+    if [ -z "$r" ]; then
+      jobs=(-j"${PRCHECK_JOBS:-4}")
+      # lander_3d's level data takes z88dk-z80asm to almost 8 GiB: nothing may build beside it
+      [ "$g" = lander_3d ] && jobs=()
+      "$ZX" build "$g" ${jobs[@]+"${jobs[@]}"} >"$LOGDIR/build-$g.log" 2>&1 \
+        || { fail "build $g" "$LOGDIR/build-$g.log"; r="build failed"; }
+    fi
+    run_heavy "$g walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
+      python "projects/$g/test_walkthrough.py"
+  done
 
   fi
   r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"
