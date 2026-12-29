@@ -33,6 +33,7 @@ loop.
 - [Play the games in a browser (DevBench arcade)](#play-the-games-in-a-browser-devbench-arcade)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
+- [Continuous integration](#continuous-integration)
 - [Licensing and credits](#licensing-and-credits)
 
 ---
@@ -376,6 +377,32 @@ licenses and are fetched at setup, not redistributed here:
 
 `./zx devbench` serves `/debug` (source-level debugger with rewind and hardware inspectors), `/disasm` and `/arcade`
 (Watch walkthrough). `./zx walkthrough <game>`. See docs/DEBUGGER.md, docs/DISASSEMBLER.md, docs/WALKTHROUGHS.md.
+
+## Continuous integration
+
+Jenkins' `pr-check` runs [`cloudstack.build.yaml`](cloudstack.build.yaml) on pull requests (there are no GitHub Actions
+workflows). To run the same checks locally:
+
+```sh
+cws build run
+```
+
+Without `cws`, run the file's `setup` and `verify` commands in a fresh clone:
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" "playwright>=1.49,<2" "httpx>=0.27,<1" && bash scripts/ci-provision.sh
+PRCHECK_STRICT=1 PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1 bash scripts/ci-prcheck.sh
+```
+
+Setup is for Linux (the z88dk it unpacks is a Linux build). It needs `python3`, `git`, `make`, a C/C++ compiler and network access, but no Docker. It installs sjasmplus,
+z88dk, ZEsarUX and Chromium inside the checkout (skipping any compiler already on `PATH`). Use a fresh clone because
+setup reuses an existing `.venv`, and one that `./setup.sh` made with uv may have no `pip`.
+
+- `PRCHECK_FAST=1 bash scripts/ci-prcheck.sh` runs only the unit and SDK tool tests, without emulator or compilers.
+- `PRCHECK_STRICT=1` makes a skipped test a failure. The one exception in CI is the UI tests on an agent whose image
+  lacks Chromium's system libraries, reported as `SKIP*`.
+- The gate does not run the other projects' game tests: the log lists them as `not run:`. `./zx selftest` runs them
+  (it needs the `./setup.sh` install).
 
 ## Retro Launcher
 

@@ -63,7 +63,7 @@ Local only (need ZEsarUX + sjasmplus; wired into `./zx selftest`): `tests/test_d
 
 CI (`cloudstack.build.yaml`): `setup` runs `scripts/ci-provision.sh` (native sjasmplus and ZEsarUX+zxh built from pinned
 sources; z88dk unpacked from the pinned toolchain image by `scripts/fetch-z88dk.py`; Chromium via Playwright; no docker) and `verify` runs `PRCHECK_STRICT=1 bash scripts/ci-prcheck.sh`: unit tests, sdk tools,
-the debugger / disassembler round-trip / coverage tests (the C programs are built before the round trip), dbtest, the asm48 walkthrough replay and the Playwright UI tests. In strict
+the debugger / disassembler round-trip / coverage tests (the programs are built before the round trip), dbtest, the asm48 walkthrough replay and test, and the Playwright UI tests. In strict
 mode a tool that did not provision turns its test's SKIP into a failure. `bin/zx-make` builds natively when docker is unusable.
 Without a toolchain (agent sandbox) tests print `SKIP: <test> (<reason>)`; `PRCHECK_FAST=1` runs only the unit part.
 
