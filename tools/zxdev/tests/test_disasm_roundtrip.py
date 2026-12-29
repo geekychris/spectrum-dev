@@ -1,8 +1,8 @@
 """Disassembler round trip: image -> sjasmplus source -> sjasmplus -> the same bytes.
 
 Cases: the asm programs (asm48, the debugger fixture) always; hello48, sdktestnext, dbtest (C, z88dk)
-when their build outputs exist (./zx build <p>; needs Docker). Needs sjasmplus on PATH or the Docker
-toolchain image, else it is skipped.
+when their build outputs exist (./zx build <p>; needs z88dk or Docker). With ZX_REQUIRE_C_ROUNDTRIP=1 a
+missing C build is a failure. Needs sjasmplus on PATH or the Docker toolchain image, else it is skipped.
 
     python tools/zxdev/tests/test_disasm_roundtrip.py
 """
@@ -99,6 +99,8 @@ for proj, ext in (("hello48", ".tap"), ("sdktestnext", ".nex"), ("dbtest", ".tap
     img = ROOT / "projects" / proj / "build" / f"{proj}{ext}"
     if img.exists():
         roundtrip(proj, img, Symbols.load(img.with_suffix(".map")))
+    elif os.environ.get("ZX_REQUIRE_C_ROUNDTRIP") == "1":
+        check(f"{proj}: built", False, f"./zx build {proj} first")
     else:
         print(f"  skip {proj} (./zx build {proj} first)")
 
