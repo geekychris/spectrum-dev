@@ -1,5 +1,6 @@
 """scripts/ci-prcheck.sh: fast mode passes, toolchain-less heavy tests SKIP with a reason, strict mode fails on SKIP."""
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -36,6 +37,7 @@ def test_missing_toolchain_skips_with_reason(tmp_path):
     assert len(skips) >= 5
     assert not any("docker" in s for s in skips), "docker is not a toolchain requirement"
     assert all("(" in s and s.endswith(")") for s in skips), skips
+    assert any(s.startswith("SKIP: asm48 test (") for s in skips), skips
 
 
 def test_strict_turns_skip_into_failure(tmp_path):
@@ -54,7 +56,7 @@ def test_failing_stage1_fails(tmp_path):
     assert r.returncode == 1
 
 
-ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,ui"
+ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,asm48 test,ui"
 
 
 def test_allowed_skip_is_reported_but_not_fatal_in_strict(tmp_path):
@@ -177,14 +179,15 @@ def test_c_projects_built_before_round_trip(tmp_path):
     r, calls = _c_run(tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     trip = next(i for i, c in enumerate(calls) if "test_disasm_roundtrip.py" in c)
-    for p in ("hello48", "sdktestnext", "dbtest"):
+    for p in ("hello48", "sdktestnext", "dbtest", "asm48"):
         assert calls.index(f"zx build {p}") < trip
     assert calls[trip].endswith("[C=1]")
     assert any("projects/dbtest/test.py" in c for c in calls)
+    assert any("projects/asm48/test.py" in c for c in calls)
     assert "SKIP" not in r.stdout
 
 
-@pytest.mark.parametrize("project", ["hello48", "dbtest"])
+@pytest.mark.parametrize("project", ["hello48", "dbtest", "asm48"])
 def test_c_build_failure_fails_gate(tmp_path, project):
     r, calls = _c_run(tmp_path, failing=project)
     assert r.returncode == 1
@@ -196,3 +199,82 @@ def test_verify_has_no_allow_skip():
     verify = next(ln for ln in (ROOT / "cloudstack.build.yaml").read_text().splitlines() if ln.strip().startswith("verify:"))
     assert "PRCHECK_STRICT=1" in verify
     assert "PRCHECK_ALLOW_SKIP" not in verify
+
+
+def _fast_run_with_output(tmp_path, unit, sdk):
+    """fast mode with a fake `python` that prints the given pytest and script-test output"""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (tmp_path / "unit.txt").write_text(unit)
+    (tmp_path / "sdk.txt").write_text(sdk)
+    fake = bindir / "python"
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *pytest*) cat "{tmp_path}/unit.txt";; *) cat "{tmp_path}/sdk.txt";; esac\n')
+    fake.chmod(0o755)
+    e = {"PRCHECK_NO_VENV": "1", "PRCHECK_NO_TOOLS": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path),
+         "HOME": str(tmp_path), "PRCHECK_FAST": "1", "PRCHECK_STRICT": "1"}
+    return subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
+
+
+def test_summary_reports_counts(tmp_path):
+    r = _fast_run_with_output(tmp_path, "5 passed, 1 skipped in 0.10s\n", "  PASS a\n  PASS b\nPASS: sdk tools\n")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unit tests (5 passed, 1 skipped)" in r.stdout
+    assert "sdk tools (2 checks)" in r.stdout
+
+
+def test_skips_inside_passing_suites_are_printed(tmp_path):
+    r = _fast_run_with_output(tmp_path, "SKIPPED [1] t.py:1: no httpx\n4 passed, 1 skipped in 0.10s\n",
+                              "  skip hello48 (build first)\n  PASS a\n")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "partial skip: SKIPPED [1] t.py:1: no httpx" in r.stdout
+    assert "partial skip: hello48 (build first)" in r.stdout
+
+
+def test_every_test_file_is_run_or_listed(tmp_path):
+    r = run(tmp_path)
+    gate = {"sdk/tools/test_tools.py", "projects/dbtest/test.py", "projects/asm48/test.py", "projects/asm48/test_walkthrough.py",
+            "tools/zxdev/tests/test_debugger.py", "tools/zxdev/tests/test_disasm_roundtrip.py",
+            "tools/zxdev/tests/test_disasm_coverage.py"}
+    listed = dict(re.findall(r"^not run: (\S+\.py) \((.+)\)$", r.stdout, re.M))
+    found = set()
+    for top in ("projects", "sdk", "tools/zxdev/tests"):
+        for f in (ROOT / top).rglob("test*.py"):
+            rel = f.relative_to(ROOT)
+            if rel.parts[:4] in (("tools", "zxdev", "tests", "unit"), ("tools", "zxdev", "tests", "ui")):
+                continue
+            if not any(part.startswith("build") for part in rel.parts):
+                found.add(rel.as_posix())
+    assert set(listed) == found - gate
+    assert listed["projects/ace_pilot2/test.py"].startswith("work in progress: ")
+    assert f"not run: {len(listed)} test files" in r.stdout
+
+
+def _build_commands():
+    """the `commands:` of cloudstack.build.yaml, one single-line string per step"""
+    lines = (ROOT / "cloudstack.build.yaml").read_text().splitlines()
+    return dict(re.findall(r"^  (setup|build|test|lint|verify): (.+)$", "\n".join(lines), re.M))
+
+
+def test_build_file_runs_the_strict_gate():
+    lines = [ln for ln in (ROOT / "cloudstack.build.yaml").read_text().splitlines() if not ln.lstrip().startswith("#")]
+    assert "stack: python-library" in lines
+    verify = _build_commands()["verify"]
+    assert "PRCHECK_STRICT=1" in verify and "scripts/ci-prcheck.sh" in verify
+    assert not any("docker" in ln or "privileged" in ln for ln in lines)
+
+
+def test_build_file_overrides_every_template_command():
+    # an unset step is inherited from the python-library template, whose root `pytest` cannot run here
+    cmds = _build_commands()
+    assert set(cmds) == {"setup", "build", "test", "lint", "verify"}
+    assert cmds["test"] == "PRCHECK_FAST=1 bash scripts/ci-prcheck.sh"
+    for step in ("build", "lint"):
+        assert cmds[step].startswith("echo "), "a string: a bare `true` is a YAML boolean and fails validation"
+
+
+def test_readme_local_run_matches_build_file():
+    readme = (ROOT / "README.md").read_text()
+    section = readme.split("## Continuous integration", 1)[1].split("\n## ", 1)[0].splitlines()
+    assert "cws build run setup verify" in section  # without step names cws runs only verify, on an unprovisioned clone
+    cmds = _build_commands()
+    assert cmds["setup"] in section and cmds["verify"] in section

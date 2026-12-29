@@ -2,7 +2,8 @@
 # Jenkins pr-check gate (cloudstack.build.yaml `verify`).
 #
 #   stage 1 (always, hard fail): zxdev unit tests + sdk/tools tests
-#   stage 2 (heavy): debugger / disassembler round trip / coverage, dbtest, asm48 walkthrough replay, Playwright UI tests.
+#   stage 2 (heavy): debugger / disassembler round trip / coverage, dbtest, asm48 walkthrough replay and test,
+#     Playwright UI tests.
 #     Each runs only if its toolchain is present (sjasmplus, z88dk, or a working docker daemon; the built ZEsarUX; Playwright+Chromium),
 #     otherwise it prints "SKIP: <name> (<reason>)". Nothing here needs a docker daemon or requests docker-cli.
 #
@@ -13,7 +14,9 @@
 #                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows none.
-# The C programs (hello48, sdktestnext, dbtest) are built before the disassembler round trip. With zcc available, or in
+# The log shows what ran: each PASS row carries its count, skips inside a passing suite are printed as "partial skip:",
+# and a full run lists every test file the gate does not run as "not run: <path> (<reason>)".
+# The programs (asm48, hello48, sdktestnext, dbtest) are built before the disassembler round trip. With zcc available, or in
 # strict mode, a missing C build fails that row (ZX_REQUIRE_C_ROUNDTRIP).
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -40,11 +43,21 @@ row() { ROWS+=("$(printf '%-6s %s' "$1" "$2")"); }
 
 fail() { FAILED=1; row FAIL "$1"; echo "FAIL: $1"; [ -f "$2" ] && tail -n 40 "$2"; }
 
+# pass <name> <log>: PASS row with the count from the log (pytest's summary, else the script test's "  PASS" lines),
+# then whatever the suite skipped itself
+pass() {
+  local n
+  n=$(grep -E '^[0-9]+ (passed|skipped)' "$2" | tail -n 1 | sed -E 's/ in [0-9.]+s.*$//')
+  if [ -z "$n" ]; then n=$(grep -cE '^[[:space:]]+PASS ' "$2"); [ "$n" = 0 ] && n="" || n="$n checks"; fi
+  row PASS "$1${n:+ ($n)}"
+  sed -n -E 's/^SKIPPED /        partial skip: &/p; s/^[[:space:]]+skip /        partial skip: /p' "$2"
+}
+
 stage1() {
-  python -m pytest -q tools/zxdev/tests/unit -c tools/zxdev/pyproject.toml --rootdir tools/zxdev >"$LOGDIR/unit.log" 2>&1
-  if [ $? -ne 0 ]; then fail "unit tests" "$LOGDIR/unit.log"; else row PASS "unit tests"; fi
+  python -m pytest -q -rs tools/zxdev/tests/unit -c tools/zxdev/pyproject.toml --rootdir tools/zxdev >"$LOGDIR/unit.log" 2>&1
+  if [ $? -ne 0 ]; then fail "unit tests" "$LOGDIR/unit.log"; else pass "unit tests" "$LOGDIR/unit.log"; fi
   python sdk/tools/test_tools.py >"$LOGDIR/sdk.log" 2>&1
-  if [ $? -ne 0 ]; then fail "sdk tools" "$LOGDIR/sdk.log"; else row PASS "sdk tools"; fi
+  if [ $? -ne 0 ]; then fail "sdk tools" "$LOGDIR/sdk.log"; else pass "sdk tools" "$LOGDIR/sdk.log"; fi
 }
 
 # docker only counts when its daemon answers (pr-check has no docker-cli capability)
@@ -88,12 +101,35 @@ run_heavy() {
   s=$(grep -E '^SKIP: ' "$log" | head -n 1)
   if [ -z "$s" ] && grep -qE '^[0-9]+ skipped' "$log" && ! grep -qE '[0-9]+ passed' "$log"; then s=$(grep -E '^SKIPPED ' "$log" | head -n 1); fi
   if [ -n "$s" ]; then skip "$name" "${s#SKIP*: }"
-  else row PASS "$name"; grep -E '^SKIPPED ' "$log" | sed 's/^/        partial skip: /'; fi
+  else pass "$name" "$log"; fi
 }
 
 reason_asm() { have_asm || echo "missing sjasmplus (scripts/ci-provision.sh)"; }
 reason_emu() { have_emu || echo "ZEsarUX not built (scripts/ci-provision.sh)"; }
 reason_both() { local r; r="$(reason_asm)"; [ -n "$r" ] && { echo "$r"; return; }; reason_emu; }
+
+# test files the heavy and fast stages run (unit/ and ui/ run as pytest directories)
+GATE_FILES=(sdk/tools/test_tools.py tools/zxdev/tests/test_debugger.py tools/zxdev/tests/test_disasm_roundtrip.py
+  tools/zxdev/tests/test_disasm_coverage.py projects/dbtest/test.py projects/asm48/test_walkthrough.py projects/asm48/test.py)
+
+# list every other test file with why it does not run here
+list_not_run() {
+  local f why n=0
+  while IFS= read -r f; do
+    case " ${GATE_FILES[*]} " in *" $f "*) continue ;; esac
+    if [ -f "$(dirname "$f")/WIP" ]; then why="work in progress: $(head -n 1 "$(dirname "$f")/WIP" | cut -c1-100)"
+    else
+      case "$f" in
+        projects/rolling_steel/tools/test_rsmath.py) why="host model with no assertions; used by projects/rolling_steel/test.py" ;;
+        sdk/template/test.py) why="template, instantiated by tools/zxdev/tests/test_template.py" ;;
+        *) why="not in the pr-check gate; run ./zx selftest" ;;
+      esac
+    fi
+    echo "not run: $f ($why)"; n=$((n + 1))
+  done < <(find projects sdk tools/zxdev/tests -name 'test*.py' -not -path '*/build*' \
+             -not -path 'tools/zxdev/tests/unit/*' -not -path 'tools/zxdev/tests/ui/*' | LC_ALL=C sort)
+  echo "not run: $n test files"
+}
 
 stage1
 if [ "${PRCHECK_FAST:-0}" != "1" ]; then
@@ -101,6 +137,8 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   if [ -z "${PRCHECK_ONLY:-}" ]; then
   run_heavy "debugger"           "$(reason_both)" python tools/zxdev/tests/test_debugger.py
   dbtest_build_failed=0
+  asm48_build_failed=0
+  if [ -z "$(reason_asm)" ]; then "$ZX" build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; asm48_build_failed=1; }; fi
   if [ -z "$(reason_asm)" ] && have_c; then
     for p in hello48 sdktestnext dbtest; do
       "$ZX" build "$p" >"$LOGDIR/build-$p.log" 2>&1 && continue
@@ -118,10 +156,11 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   run_heavy "dbtest" "$r" python projects/dbtest/test.py
 
   r="$(reason_both)"
-  if [ -z "$r" ]; then "$ZX" build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; r="build failed"; }; fi
+  [ -z "$r" ] && [ "$asm48_build_failed" = 1 ] && r="build failed"
   # once asm48 is built, its walkthrough must replay and match (ZX_REQUIRE_WALKTHROUGH_MATCH: no silent skip)
   run_heavy "asm48 walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
     python projects/asm48/test_walkthrough.py
+  run_heavy "asm48 test" "$r" python projects/asm48/test.py
 
   fi
   r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"
@@ -129,6 +168,8 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   case "${ROWS[${#ROWS[@]}-1]}" in SKIP*)
     for f in build/ui/chromium-launch.log build/chromium-missing-libs.txt; do [ -f "$f" ] && { echo "--- $f"; cat "$f"; }; done ;; esac
 fi
+
+if [ "${PRCHECK_FAST:-0}" != "1" ] && [ -z "${PRCHECK_ONLY:-}" ]; then echo; list_not_run; fi
 
 echo; echo "pr-check summary:"; printf '  %s\n' "${ROWS[@]}"
 if [ "$FAILED" -ne 0 ]; then echo "pr-check: FAILED"; exit 1; fi
