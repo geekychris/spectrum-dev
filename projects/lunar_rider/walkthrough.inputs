@@ -5,7 +5,7 @@
 {"frame": 300, "expect": "lunar: state=PLAYING"}
 {"frame": 350, "checkpoint": "zone1", "screen_hash": "45abf679cad60becade3a93b766f06ec"}
 {"frame": 380, "action": "press", "keys": "Q", "caption": "Q jumps, A shoots"}
-{"frame": 440, "caption": "A crater costs a life", "expect": "lunar: death lives=2 cause=crater"}
+{"frame": 440, "caption": "A mine, then a crater: each costs a life", "expect": "lunar: death lives=2 cause=crater"}
 {"frame": 450, "action": "press", "keys": "A"}
 {"frame": 470, "checkpoint": "crater", "screen_hash": "3eca9a713d4095211f302561371c77aa"}
 {"frame": 600, "caption": "With no lives left the game is over and the title returns", "expect": "lunar: gameover"}

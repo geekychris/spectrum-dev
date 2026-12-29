@@ -24,7 +24,7 @@ GIF below are made from it by `./zx walkthrough lunar_rider --record`.
 1. The title and the high scores
 2. SPACE starts the patrol
 3. Q jumps, A shoots
-4. A crater costs a life
+4. A mine, then a crater: each costs a life
 5. With no lives left the game is over and the title returns
 
 ![title](screenshots/wt_title.png)

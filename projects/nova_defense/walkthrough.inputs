@@ -1,0 +1,17 @@
+# walkthrough script: ./zx walkthrough nova_defense --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "nova: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "5c6aae0a6f9931d226a3ae8b071a70b8"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts wave 1"}
+{"frame": 320, "expect": "nova: state=playing"}
+{"frame": 400, "checkpoint": "wave1", "screen_hash": "122bf91435bd97557ada2d5c9713a8ec"}
+{"frame": 420, "action": "hold", "keys": "O", "caption": "Hold O to move left, SPACE fires"}
+{"frame": 460, "action": "release"}
+{"frame": 470, "action": "press", "keys": "SPACE"}
+{"frame": 520, "action": "press", "keys": "SPACE"}
+{"frame": 530, "expect": "nova: score=10"}
+{"frame": 600, "action": "hold", "keys": "P", "caption": "Move right with P and fire again"}
+{"frame": 660, "action": "release"}
+{"frame": 670, "action": "press", "keys": "SPACE"}
+{"frame": 760, "expect": "nova: score=20"}
+{"frame": 850, "caption": "Two aliens down"}
+{"frame": 850, "checkpoint": "scoring", "screen_hash": "6d64e49e705d3a7926b2e2f957d54a39"}
