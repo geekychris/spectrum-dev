@@ -12,7 +12,7 @@
 # PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when Chromium's launch log (build/ui/chromium-launch.log) shows
 #                   "error while loading shared libraries" (or ci-provision.sh's ldd marker is non-empty). Needs root to fix: CS-821.
 #                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
-# PRCHECK_JOBS=N     make -j for the walkthrough builds (default 4)
+# PRCHECK_JOBS=N     make -j for the walkthrough builds (default 8)
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows none.
 # The log shows what ran: each PASS row carries its count, skips inside a passing suite are printed as "partial skip:",
@@ -173,7 +173,7 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
     GATE_FILES+=("projects/$g/test_walkthrough.py")
     r="$(reason_both)"; [ -z "$r" ] && ! have_c && r="missing z88dk zcc (scripts/ci-provision.sh)"
     if [ -z "$r" ]; then
-      jobs=(-j"${PRCHECK_JOBS:-4}")
+      jobs=(-j"${PRCHECK_JOBS:-8}")
       # lander_3d's level data takes z88dk-z80asm to almost 8 GiB: nothing may build beside it
       [ "$g" = lander_3d ] && jobs=()
       "$ZX" build "$g" ${jobs[@]+"${jobs[@]}"} >"$LOGDIR/build-$g.log" 2>&1 \
