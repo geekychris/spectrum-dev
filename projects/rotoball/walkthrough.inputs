@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough rotoball --record fills the screen_hash of every checkpoint
+{"frame": 180, "caption": "The title: one player against the CPU, or two players", "expect": "roto: ready"}
+{"frame": 180, "checkpoint": "title", "screen_hash": "c0dd5432cef1a88fbcf80a42782e5886"}
+{"frame": 200, "action": "press", "keys": "SPACE", "caption": "SPACE starts a one-player match"}
+{"frame": 240, "expect": "roto: start players=1"}
+{"frame": 260, "checkpoint": "kickoff", "screen_hash": "dbacf31fa30e341a892a4ed181baa431"}
+{"frame": 420, "action": "hold", "keys": "D", "caption": "Hold D to strafe right"}
+{"frame": 450, "expect": "roto: tackle"}
+{"frame": 520, "action": "release"}
+{"frame": 540, "checkpoint": "tackle", "screen_hash": "4de869bba7bef5381ff079112d01faa0"}
+{"frame": 600, "caption": "The CPU scores a goal", "expect": "roto: goal P2 pts=1"}
+{"frame": 750, "checkpoint": "goal", "screen_hash": "55332f75f97baa34002a43f58f40b476"}
