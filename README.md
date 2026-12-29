@@ -381,16 +381,18 @@ licenses and are fetched at setup, not redistributed here:
 ## Continuous integration
 
 Jenkins' `pr-check` runs [`cloudstack.build.yaml`](cloudstack.build.yaml) on pull requests (there are no GitHub Actions
-workflows). To run the same checks locally:
+workflows). To run the same checks locally, in a fresh clone:
 
 ```sh
-cws build run
+cws build run setup verify
 ```
 
-Without `cws`, run the file's `setup` and `verify` commands in a fresh clone:
+Name both steps: `cws build run` alone runs only `verify`, without installing anything. With Docker or Podman on `PATH`,
+`cws` runs the steps in the sandbox image, otherwise on the host. Without `cws`, run the file's `setup` and `verify`
+commands:
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" "playwright>=1.49,<2" "httpx>=0.27,<1" && bash scripts/ci-provision.sh
+python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache pytest pillow numpy starlette uvicorn "mcp>=2.3,<3" && (.venv/bin/pip install --disable-pip-version-check --cache-dir .pip-cache "playwright>=1.49,<2" "httpx>=0.27,<1" || true) && bash scripts/ci-provision.sh
 PRCHECK_STRICT=1 PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1 bash scripts/ci-prcheck.sh
 ```
 

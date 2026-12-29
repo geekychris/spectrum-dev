@@ -249,9 +249,32 @@ def test_every_test_file_is_run_or_listed(tmp_path):
     assert f"not run: {len(listed)} test files" in r.stdout
 
 
+def _build_commands():
+    """the `commands:` of cloudstack.build.yaml, one single-line string per step"""
+    lines = (ROOT / "cloudstack.build.yaml").read_text().splitlines()
+    return dict(re.findall(r"^  (setup|build|test|lint|verify): (.+)$", "\n".join(lines), re.M))
+
+
 def test_build_file_runs_the_strict_gate():
     lines = [ln for ln in (ROOT / "cloudstack.build.yaml").read_text().splitlines() if not ln.lstrip().startswith("#")]
     assert "stack: python-library" in lines
-    verify = next(ln for ln in lines if ln.strip().startswith("verify:"))
+    verify = _build_commands()["verify"]
     assert "PRCHECK_STRICT=1" in verify and "scripts/ci-prcheck.sh" in verify
     assert not any("docker" in ln or "privileged" in ln for ln in lines)
+
+
+def test_build_file_overrides_every_template_command():
+    # an unset step is inherited from the python-library template, whose root `pytest` cannot run here
+    cmds = _build_commands()
+    assert set(cmds) == {"setup", "build", "test", "lint", "verify"}
+    assert cmds["test"] == "PRCHECK_FAST=1 bash scripts/ci-prcheck.sh"
+    for step in ("build", "lint"):
+        assert cmds[step].startswith("echo "), "a string: a bare `true` is a YAML boolean and fails validation"
+
+
+def test_readme_local_run_matches_build_file():
+    readme = (ROOT / "README.md").read_text()
+    section = readme.split("## Continuous integration", 1)[1].split("\n## ", 1)[0].splitlines()
+    assert "cws build run setup verify" in section  # without step names cws runs only verify, on an unprovisioned clone
+    cmds = _build_commands()
+    assert cmds["setup"] in section and cmds["verify"] in section
