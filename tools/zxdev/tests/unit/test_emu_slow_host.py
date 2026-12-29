@@ -5,6 +5,8 @@ raises ZrcpError, as zrcp.Zrcp does. No real time passes.
 """
 from types import SimpleNamespace
 
+import pytest
+
 from zxdev.emu import Emulator
 from zxdev.zrcp import ZrcpError, kv
 
@@ -37,3 +39,23 @@ def test_run_to_completes_on_a_slow_host():
     emu = SlowHostEmulator()
     # the first step of projects/scairy_fun/walkthrough.inputs
     assert emu.run_to(220)["since_load"] == 220
+
+
+def test_long_run_is_complete_on_a_slow_host():
+    emu = SlowHostEmulator()
+    res = emu.run(3000)
+    assert (res["frames"], res["frame"], res["reason"]) == (3000, 3000, "frames")
+
+
+def test_hung_emulator_still_times_out_however_long_the_run():
+    emu = SlowHostEmulator()
+    allowed = []
+
+    def hung(line, timeout=30.0):
+        allowed.append(timeout)
+        raise ZrcpError(f"ZRCP timeout after {timeout:.2f}s (partial: b'')")
+
+    emu._cmd = hung
+    with pytest.raises(ZrcpError):
+        emu.run(100_000)
+    assert len(allowed) == 1 and allowed[0] <= 120

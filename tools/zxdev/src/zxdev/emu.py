@@ -378,18 +378,29 @@ class Emulator:
 
     # ------------------------------------------------------------- running
 
+    RUN_SLICE = 50              # guest frames per zxh-run
+    RUN_SLICE_TIMEOUT = 60.0    # seconds for one slice (under 1 guest frame/s counts as hung)
+
     def _run(self, frames: int, until: bytes | None = None, since: int | None = None,
              at: tuple[int, int] | None = None) -> dict:
         frames = max(0, int(frames))
-        line = f"zxh-run frames={frames}"
+        extra = ""
         if until:
-            line += f" until={until.hex()} since={self.mark if since is None else since}"
+            extra += f" until={until.hex()} since={self.mark if since is None else since}"
         if at:
-            line += f" at={at[0]}:{at[1]}"
+            extra += f" at={at[0]}:{at[1]}"
+        # in slices: the ZRCP timeout then limits how long the emulator may go without
+        # finishing one (a hang), not how fast a busy host has to run the whole call
+        ran = 0
         with self.held():
-            out = self._cmd(line, timeout=30 + frames / 50)
-        r = kv(out)
-        res = {"frames": int(r.get("frames", 0)), "frame": int(r.get("total", 0)),
+            while True:
+                out = self._cmd(f"zxh-run frames={min(frames - ran, self.RUN_SLICE)}{extra}",
+                                timeout=self.RUN_SLICE_TIMEOUT)
+                r = kv(out)
+                ran += int(r.get("frames", 0))
+                if r.get("reason") != "frames" or ran >= frames:
+                    break
+        res = {"frames": ran, "frame": int(r.get("total", 0)),
                "tstates": int(r.get("tstates", 0)), "reason": r.get("reason"),
                "pc": int(r.get("pc", "0"), 16)}
         res["since_load"] = res["frame"] - self.load_frame
