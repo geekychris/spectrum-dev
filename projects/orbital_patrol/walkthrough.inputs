@@ -1,0 +1,16 @@
+# walkthrough script: ./zx walkthrough orbital_patrol --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title: controls and the high score", "expect": "op: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "92dfd2d770d36a99cbaf2863c35207e2"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts wave 1"}
+{"frame": 320, "expect": "op: state=level_start level=1"}
+{"frame": 420, "expect": "op: state=playing"}
+{"frame": 420, "checkpoint": "wave1", "screen_hash": "7eeee14287a1397368cecc7d7b6893a9"}
+{"frame": 450, "action": "hold", "keys": "P", "caption": "Hold P to fly right, SPACE fires"}
+{"frame": 520, "action": "press", "keys": "SPACE"}
+{"frame": 560, "action": "press", "keys": "SPACE"}
+{"frame": 570, "checkpoint": "firing", "screen_hash": "3506475012aea19c85e54fd9c978428f"}
+{"frame": 600, "action": "release"}
+{"frame": 700, "caption": "Raiders dive on the humans below", "expect": "op: humans=5"}
+{"frame": 850, "expect": "op: lives=2"}
+{"frame": 850, "caption": "A collision costs a ship; the patrol respawns"}
+{"frame": 850, "checkpoint": "respawn", "screen_hash": "591d2feed815da294f3cccb31b5786c0"}

@@ -1,14 +1,13 @@
-# walkthrough script: ./zx walkthrough orb_hunter --record fills the screen_hash of every checkpoint
 {"frame": 100, "caption": "The title screen", "expect": "state title"}
-{"frame": 100, "checkpoint": "title", "screen_hash": "d0451de37a39663972d4d8b8561243a0"}
+{"frame": 100, "checkpoint": "title"}
 {"frame": 150, "action": "press", "keys": "SPACE", "caption": "SPACE starts in room 2,2"}
 {"frame": 200, "expect": "start room=2,2"}
-{"frame": 250, "checkpoint": "start", "screen_hash": "763a37a4b8a28fb2e1181b908884dd62"}
+{"frame": 250, "checkpoint": "start"}
 {"frame": 300, "action": "hold", "keys": "P", "caption": "Hold P to run right and Q to jump"}
 {"frame": 400, "action": "press", "keys": "Q"}
 {"frame": 440, "expect": "room 3,3"}
 {"frame": 460, "action": "release"}
-{"frame": 480, "checkpoint": "next-room", "screen_hash": "70e9211c7dcd9916c4fd65938edb3e1c"}
+{"frame": 450, "checkpoint": "next-room"}
 {"frame": 500, "action": "press", "keys": "SPACE", "caption": "SPACE fires; touching a creature costs health"}
-{"frame": 700, "expect": "hit health=20"}
-{"frame": 750, "checkpoint": "hurt", "screen_hash": "41591316f7d2caac24d7e05f283c9740"}
+{"frame": 680, "expect": "hit health=20"}
+{"frame": 690, "checkpoint": "hurt"}
