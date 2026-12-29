@@ -16,8 +16,7 @@ overlay, then hands over); `POST /api/walkthrough/{game}/play`; MCP `walkthrough
 
 ## Status
 
-Every arcade game that builds with the pinned toolchain has a recorded walkthrough, and pr-check builds and replays each
-one. The projects without one, and why, are listed in [../WALKTHROUGH.md](../WALKTHROUGH.md). To add one:
+Every arcade game has a recorded walkthrough, and pr-check builds and replays each one. The projects without one, and why, are listed in [../WALKTHROUGH.md](../WALKTHROUGH.md). To add one:
 `./zx build g && ./zx walkthrough g --scaffold`, edit the captions/inputs, `./zx walkthrough g --record`, commit.
 No hashes are typed by hand. The hashes depend on the pinned z88dk, sjasmplus and ZEsarUX: after a toolchain bump,
 re-record.

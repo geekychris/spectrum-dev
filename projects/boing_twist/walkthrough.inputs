@@ -1,0 +1,16 @@
+# walkthrough script: ./zx walkthrough boing_twist --record fills the screen_hash of every checkpoint
+{"frame": 200, "caption": "The title screen: the Boing ball bounces", "expect": "bt: screen TITLE"}
+{"frame": 200, "checkpoint": "title", "screen_hash": "1d51a3c71ef4cd1eb0497cfdcc4deef0"}
+{"frame": 220, "action": "press", "keys": "SPACE", "caption": "SPACE opens the picture and level choice"}
+{"frame": 300, "expect": "bt: screen SELECT"}
+{"frame": 300, "checkpoint": "select", "screen_hash": "19e15ee07cc86544cca72c5030b26ceb"}
+{"frame": 320, "action": "press", "keys": "ENTER", "caption": "ENTER plays the Boing ball on Easy: it is scrambled"}
+{"frame": 500, "expect": "bt: play pic=0 level=0"}
+{"frame": 800, "caption": "The scrambled ball"}
+{"frame": 800, "checkpoint": "scrambled", "screen_hash": "cd3a96fcfb28e2310d8d7d652cad6b3f"}
+{"frame": 820, "action": "press", "keys": "RIGHT", "caption": "Right twists the chosen band"}
+{"frame": 1000, "expect": "bt: move"}
+{"frame": 1020, "action": "press", "keys": "DOWN", "caption": "Down picks the next band"}
+{"frame": 1060, "action": "press", "keys": "LEFT", "caption": "and Left twists it the other way"}
+{"frame": 1260, "caption": "Two bands have been twisted and the move count shows it"}
+{"frame": 1260, "checkpoint": "twisted", "screen_hash": "d35f863d6d92b28ce06fe5cb04c763d6"}

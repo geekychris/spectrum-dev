@@ -51,6 +51,13 @@ def test_walkthrough_is_substantive(game):
         assert (d / "screenshots" / f"wt_{e.checkpoint}.png").is_file(), e.checkpoint
 
 
+@pytest.mark.parametrize("game", GAMES)
+def test_no_stale_screenshots(game):
+    checkpoints = {f"wt_{e.checkpoint}.png" for e in wt.load(PROJECTS / game) if e.checkpoint}
+    stale = sorted(p.name for p in (PROJECTS / game / "screenshots").glob("wt_*.png") if p.name not in checkpoints)
+    assert not stale, "left from an earlier recording: no checkpoint makes them"
+
+
 def test_at_least_one_walkthrough():
     assert "asm48" in GAMES
 

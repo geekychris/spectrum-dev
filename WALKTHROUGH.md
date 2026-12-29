@@ -10,14 +10,7 @@ ROMs or licensing.
 | project | reason |
 |---|---|
 | `ace_pilot2` | work in progress, does not link: CODE runs past 0xFFFF (`projects/ace_pilot2/WIP`; RETROKIT-40) |
-| `boing_twist` | its `src/gfx_data.asm` takes z88dk-z80asm (the pinned toolchain) past the 8 GiB memory limit of the pr-check workspace: the build ends `Killed` / `make: *** [.../sdk/project.mk:187: build/obj/gfx_data.asm.o] Error 1`, also when built alone with one job. No walkthrough was recorded. |
 | `ridge_runner` | work in progress, does not link: CODE runs past 0xFFFF (`projects/ridge_runner/WIP`; RETROKIT-39) |
-| `rolling_steel` | its `src/data_banks.asm` takes z88dk-z80asm (the pinned toolchain) past the 8 GiB memory limit of the pr-check workspace: the build ends `Killed` / `make: *** [.../sdk/project.mk:187: build/obj/data_banks.asm.o] Error 1`, also when built alone with one job. No walkthrough was recorded. |
-| `stack_tower` | its `src/gfx_data.asm` takes z88dk-z80asm (the pinned toolchain) past the 8 GiB memory limit of the pr-check workspace: the build ends `Killed` / `make: *** [.../sdk/project.mk:187: build/obj/gfx_data.asm.o] Error 1`, also when built alone with one job. No walkthrough was recorded. |
-
-The three memory failures are a limit of the build machine, not of the walkthrough tooling: with more memory they can
-be recorded as described in the docs. `lander_3d` is covered, but its build also comes within a few hundred MiB of
-8 GiB, so pr-check builds it with a single job.
 
 ## Not games
 
