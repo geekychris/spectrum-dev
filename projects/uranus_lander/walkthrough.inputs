@@ -1,0 +1,11 @@
+# walkthrough script: ./zx walkthrough uranus_lander --record fills the screen_hash of every checkpoint
+{"frame": 280, "caption": "The title screen", "expect": "uranus: ready"}
+{"frame": 280, "checkpoint": "title", "screen_hash": "586f38b8d35ab14ee505fa523f81d874"}
+{"frame": 300, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1"}
+{"frame": 360, "expect": "uranus: state=PLAYING level=1"}
+{"frame": 400, "checkpoint": "descent", "screen_hash": "49c6082a2b59ada69a2ecaa2496b9a7b"}
+{"frame": 420, "action": "press", "keys": "Z", "caption": "Z hands the ship to the autopilot"}
+{"frame": 440, "expect": "uranus: autopilot=1"}
+{"frame": 600, "checkpoint": "autopilot", "screen_hash": "4c3dd7d533673467b32a40d75476dd81"}
+{"frame": 950, "caption": "A clean landing on a double-score pad", "expect": "uranus: landed level=1 pad=2 x2"}
+{"frame": 950, "checkpoint": "landed", "screen_hash": "4e32ee86a0001406b48264add51aef6f"}

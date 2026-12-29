@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough terra_strike --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "ts: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "d85fa6df4f59db5152699c3b7f7dac75"}
+{"frame": 250, "action": "hold", "keys": "SPACE", "caption": "SPACE starts level 1, landed on the pad"}
+{"frame": 256, "action": "release"}
+{"frame": 300, "expect": "ts: STATE PLAY level 1"}
+{"frame": 300, "action": "hold", "keys": "7", "caption": "Hold 7 to lift off"}
+{"frame": 350, "expect": "ts: TAKEOFF"}
+{"frame": 420, "action": "release"}
+{"frame": 420, "checkpoint": "takeoff", "screen_hash": "863fc847bedd2cac51ef1ffb84cc5bce"}
+{"frame": 430, "action": "hold", "keys": "A", "caption": "Hold A for the throttle"}
+{"frame": 600, "action": "release"}
+{"frame": 600, "checkpoint": "flying", "screen_hash": "df16f6a072434d3dda1162218447a1f2"}
+{"frame": 700, "action": "press", "keys": "SPACE", "caption": "SPACE fires while the fighter heads for its targets"}
+{"frame": 1000, "checkpoint": "away", "screen_hash": "f8bd42deaf9247442464fe5ca9cc057e"}
