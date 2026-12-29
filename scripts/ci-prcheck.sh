@@ -12,10 +12,9 @@
 #                   "error while loading shared libraries" (or ci-provision.sh's ldd marker is non-empty). Needs root to fix: CS-821.
 #                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
-#                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows only "dbtest":
-#                   z88dk has no prebuilt Linux release (nightly/releases are source-only; a source build needs gmp, m4,
-#                   bison, flex, re2c and Perl modules and takes 30-100 min), so pr-check cannot provide zcc. The C
-#                   debug-test program and its C round trip run wherever zcc is on PATH (`./zx build dbtest`).
+#                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows none.
+# The C programs (hello48, sdktestnext, dbtest) are built before the disassembler round trip. With zcc available, or in
+# strict mode, a missing C build fails that row (ZX_REQUIRE_C_ROUNDTRIP).
 set -u
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 [ "${PRCHECK_NO_VENV:-0}" = "1" ] || export PATH="$PWD/.venv/bin:$PATH"
@@ -32,6 +31,7 @@ export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$TOOLS/playwright-b
 export PYTHONPATH="$PWD/tools/zxdev/src${PYTHONPATH:+:$PYTHONPATH}"
 LOGDIR="${TMPDIR:-/tmp}/prcheck.$$"
 mkdir -p "$LOGDIR"
+ZX="${PRCHECK_ZX:-./zx}"   # PRCHECK_ZX: stub for the unit test of this script
 declare -a ROWS=()
 FAILED=0
 SKIPPED=0
@@ -100,15 +100,25 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   # PRCHECK_ONLY=ui runs just the ui row (unit tests of this script use it)
   if [ -z "${PRCHECK_ONLY:-}" ]; then
   run_heavy "debugger"           "$(reason_both)" python tools/zxdev/tests/test_debugger.py
-  run_heavy "disasm round trip"  "$(reason_asm)"  python tools/zxdev/tests/test_disasm_roundtrip.py
+  dbtest_build_failed=0
+  if [ -z "$(reason_asm)" ] && have_c; then
+    for p in hello48 sdktestnext dbtest; do
+      "$ZX" build "$p" >"$LOGDIR/build-$p.log" 2>&1 && continue
+      fail "build $p" "$LOGDIR/build-$p.log"
+      [ "$p" = dbtest ] && dbtest_build_failed=1
+    done
+  fi
+  c_req=0; { have_c || [ "${PRCHECK_STRICT:-0}" = "1" ]; } && c_req=1
+  run_heavy "disasm round trip"  "$(reason_asm)"  env ZX_REQUIRE_C_ROUNDTRIP="${ZX_REQUIRE_C_ROUNDTRIP:-$c_req}" \
+    python tools/zxdev/tests/test_disasm_roundtrip.py
   run_heavy "disasm coverage"    "$(reason_both)" python tools/zxdev/tests/test_disasm_coverage.py
 
   r="$(reason_emu)"; [ -z "$r" ] && ! have_c && r="missing z88dk zcc (scripts/ci-provision.sh)"
-  if [ -z "$r" ]; then ./zx build dbtest >"$LOGDIR/build-dbtest.log" 2>&1 || { fail "build dbtest" "$LOGDIR/build-dbtest.log"; r="build failed"; }; fi
+  [ -z "$r" ] && [ "$dbtest_build_failed" = 1 ] && r="build failed"
   run_heavy "dbtest" "$r" python projects/dbtest/test.py
 
   r="$(reason_both)"
-  if [ -z "$r" ]; then ./zx build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; r="build failed"; }; fi
+  if [ -z "$r" ]; then "$ZX" build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; r="build failed"; }; fi
   # once asm48 is built, its walkthrough must replay and match (ZX_REQUIRE_WALKTHROUGH_MATCH: no silent skip)
   run_heavy "asm48 walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
     python projects/asm48/test_walkthrough.py

@@ -152,3 +152,47 @@ def test_ui_failure_still_fails(tmp_path):
     r = _ui_run(tmp_path, None, log=LIBS_LOG, ui_rc=1, PRCHECK_ALLOW_UI_SKIP_NO_LIBS="1")
     assert r.returncode == 1
     assert "FAIL" in r.stdout
+
+
+def _c_run(tmp_path, failing=""):
+    """full heavy stage with fake tools: `python` and zx only log their calls"""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "calls.log"
+    scripts = {
+        "python": f'echo "python $* [C=${{ZX_REQUIRE_C_ROUNDTRIP:-}}]" >>"{calls}"',
+        "zx": f'echo "zx $*" >>"{calls}"; [ "$2" != "{failing}" ]',
+        "zcc": "exit 0", "sjasmplus": "exit 0", "zesarux": "exit 0",
+    }
+    for name, body in scripts.items():
+        (bindir / name).write_text(f"#!/bin/sh\n{body}\n")
+        (bindir / name).chmod(0o755)
+    e = {"PRCHECK_NO_VENV": "1", "PATH": f"{bindir}:/usr/bin:/bin", "TMPDIR": str(tmp_path), "HOME": str(tmp_path),
+         "PRCHECK_STRICT": "1", "PRCHECK_ZESARUX": str(bindir / "zesarux"), "PRCHECK_ZX": str(bindir / "zx")}
+    r = subprocess.run(["bash", str(SCRIPT)], cwd=ROOT, env=e, capture_output=True, text=True)
+    return r, calls.read_text().splitlines()
+
+
+def test_c_projects_built_before_round_trip(tmp_path):
+    r, calls = _c_run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    trip = next(i for i, c in enumerate(calls) if "test_disasm_roundtrip.py" in c)
+    for p in ("hello48", "sdktestnext", "dbtest"):
+        assert calls.index(f"zx build {p}") < trip
+    assert calls[trip].endswith("[C=1]")
+    assert any("projects/dbtest/test.py" in c for c in calls)
+    assert "SKIP" not in r.stdout
+
+
+@pytest.mark.parametrize("project", ["hello48", "dbtest"])
+def test_c_build_failure_fails_gate(tmp_path, project):
+    r, calls = _c_run(tmp_path, failing=project)
+    assert r.returncode == 1
+    assert f"FAIL: build {project}" in r.stdout
+    assert any("projects/dbtest/test.py" in c for c in calls) == (project != "dbtest")
+
+
+def test_verify_has_no_allow_skip():
+    verify = next(ln for ln in (ROOT / "cloudstack.build.yaml").read_text().splitlines() if ln.strip().startswith("verify:"))
+    assert "PRCHECK_STRICT=1" in verify
+    assert "PRCHECK_ALLOW_SKIP" not in verify
