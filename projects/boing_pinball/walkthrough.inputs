@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough boing_pinball --record fills the screen_hash of every checkpoint
+{"frame": 200, "caption": "The title plays an attract demo on the Comet Tour table", "expect": "pinball: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "cea0607ade7fb98a25434033e35a031f"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts a game"}
+{"frame": 300, "expect": "pinball: start"}
+{"frame": 380, "checkpoint": "ball1", "screen_hash": "6284ae84afb3ef167de7538d485963de"}
+{"frame": 400, "action": "hold", "keys": "SPACE", "caption": "Hold SPACE to draw the plunger, let go to launch"}
+{"frame": 460, "action": "release"}
+{"frame": 600, "action": "hold", "keys": "Z"}
+{"frame": 620, "caption": "Z and M work the flippers"}
+{"frame": 640, "action": "release"}
+{"frame": 700, "caption": "The ball hits the bumpers and scores", "expect": "pinball: bumper"}
+{"frame": 850, "expect": "pinball: drain"}
+{"frame": 850, "caption": "Drained: the bonus for ball 1 is counted"}
+{"frame": 850, "checkpoint": "bonus", "screen_hash": "f89a74a78c88e9cb946e2b73004da73d"}

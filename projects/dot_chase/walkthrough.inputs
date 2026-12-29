@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough dot_chase --record fills the screen_hash of every checkpoint
+{"frame": 200, "caption": "The title screen lists the four spiders and the controls", "expect": "dot: ready"}
+{"frame": 200, "checkpoint": "title", "screen_hash": "c2abf1b20f5b67388ae5f67f45a4e0f4"}
+{"frame": 230, "action": "press", "keys": "SPACE", "caption": "SPACE starts a game"}
+{"frame": 260, "expect": "dot: state=ready"}
+{"frame": 440, "caption": "The garden is set; the ladybug is free to move", "expect": "dot: state=playing"}
+{"frame": 450, "action": "hold", "keys": "O", "caption": "Hold O to walk left, eating seeds"}
+{"frame": 560, "action": "release"}
+{"frame": 570, "action": "hold", "keys": "Q", "caption": "Hold Q to turn up the next lane"}
+{"frame": 650, "action": "release"}
+{"frame": 700, "caption": "In play: the score has counted the seeds eaten and the spiders are out"}
+{"frame": 700, "checkpoint": "playing", "screen_hash": "4aa903344c21bda10005a5989d540ddf"}

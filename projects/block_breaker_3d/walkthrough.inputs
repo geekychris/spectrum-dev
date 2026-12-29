@@ -1,0 +1,14 @@
+# walkthrough script: ./zx walkthrough block_breaker_3d --record fills the screen_hash of every checkpoint
+{"frame": 200, "caption": "The title screen, with the autopilot's demo behind it", "expect": "bb: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "6b68df8925666270d1686e659b82630c"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1"}
+{"frame": 300, "expect": "bb: START level 1"}
+{"frame": 400, "checkpoint": "level1", "screen_hash": "0b6da49bca602c1e5063bbb6b30b816a"}
+{"frame": 450, "action": "press", "keys": "SPACE", "caption": "SPACE serves the ball"}
+{"frame": 480, "action": "hold", "keys": "O"}
+{"frame": 520, "action": "release", "caption": "Hold O and P to move the bat"}
+{"frame": 540, "expect": "bb: EV SERVE"}
+{"frame": 600, "action": "hold", "keys": "P"}
+{"frame": 680, "action": "release"}
+{"frame": 720, "caption": "The ball got past: one life is gone, serve again", "expect": "bb: EV LOST"}
+{"frame": 850, "checkpoint": "lost-a-ball", "screen_hash": "0aebadbf372050969079689aab3d2e7d"}

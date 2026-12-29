@@ -1,0 +1,9 @@
+# walkthrough script: ./zx walkthrough ace_pilot --record fills the screen_hash of every checkpoint
+{"frame": 150, "caption": "The title screen: controls, one or two players", "expect": "ace: ready"}
+{"frame": 150, "checkpoint": "title", "screen_hash": "5ee0ff2a4513bf664c0654ee464562fa"}
+{"frame": 200, "action": "press", "keys": "B", "caption": "B starts a game flown by the autopilot"}
+{"frame": 260, "expect": "ace: start players=1 auto=1"}
+{"frame": 600, "caption": "The autopilot flies over the ground grid and has scored"}
+{"frame": 600, "checkpoint": "flying", "screen_hash": "224e48b9325302d47d22dc504ab7cfd0"}
+{"frame": 1900, "caption": "Later: the second wave, a higher score"}
+{"frame": 1900, "checkpoint": "wave2", "screen_hash": "220f51c82e7b41b0de55fa9f27a8170e"}
