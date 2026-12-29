@@ -1,0 +1,13 @@
+# walkthrough script: ./zx walkthrough harbour_crane --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title over the harbour", "expect": "hc: state TITLE"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "6b7a0d7973331d175ad3d2df1e5ce398"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1"}
+{"frame": 300, "expect": "hc: start level 1"}
+{"frame": 400, "checkpoint": "level1", "screen_hash": "777f9f8d15042c4e677673c153aa5216"}
+{"frame": 420, "action": "hold", "keys": "D", "caption": "D runs the trolley out along the jib"}
+{"frame": 480, "action": "release"}
+{"frame": 500, "action": "hold", "keys": "S", "caption": "S lets the hook down"}
+{"frame": 580, "action": "release"}
+{"frame": 600, "expect": "hc: state PLAY"}
+{"frame": 700, "caption": "The hook hangs over the quay"}
+{"frame": 700, "checkpoint": "hook-down", "screen_hash": "680e283b014522ca4cbb61648055b104"}

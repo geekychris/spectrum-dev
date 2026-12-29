@@ -1,0 +1,13 @@
+# walkthrough script: ./zx walkthrough frank_the_frog --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title: cross the road and the river into the four ponds", "expect": "frank: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "b7ab5e82c259069a2ca4ed5eed95c75e"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts"}
+{"frame": 300, "expect": "frank: state=playing"}
+{"frame": 400, "checkpoint": "start", "screen_hash": "598e708146e32e3255bd8cb9d494d21f"}
+{"frame": 420, "action": "press", "keys": "Q", "caption": "Q hops up a row, 10 points for each new one"}
+{"frame": 440, "expect": "frank: score=10"}
+{"frame": 450, "caption": "Keep hopping into the traffic"}
+{"frame": 460, "action": "press", "keys": "Q"}
+{"frame": 490, "expect": "frank: death splat"}
+{"frame": 600, "caption": "Splat: back at the start with one life fewer", "expect": "frank: lives=2"}
+{"frame": 750, "checkpoint": "splat", "screen_hash": "9864804d3af844fc80acfa578d5f40eb"}
