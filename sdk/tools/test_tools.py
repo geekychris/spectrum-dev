@@ -162,7 +162,8 @@ check("nextbasic: +3DOS header (signature, length, autostart, checksum)",
 with tempfile.TemporaryDirectory() as tmp:
     exe = os.path.join(tmp, "test_fix16")
     src = os.path.join(ROOT, "sdk")
-    r = subprocess.run(["cc", "-O2", "-DFIX16_Z80_C", "-I", os.path.join(src, "include"), os.path.join(HERE, "test_fix16.c"),
+    r = subprocess.run(["cc", "-O2", "-DFIX16_Z80_C", "-I", os.path.join(src, "include"),
+                        "-I", os.path.join(src, "vendor", "retro-cores", "z80", "include"), os.path.join(HERE, "test_fix16.c"),
                         os.path.join(src, "src", "fix16.c"), os.path.join(src, "src", "fix16_tab.c"), "-o", exe],
                        capture_output=True, text=True)
     out = subprocess.run([exe], capture_output=True, text=True).stdout if r.returncode == 0 else r.stderr

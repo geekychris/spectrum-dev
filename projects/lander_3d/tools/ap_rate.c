@@ -6,7 +6,7 @@
  *   ap_rate LEVELDIR N
  *
  * Built from projects/lander_3d like tools/check_core.sh's host_check:
- *   S=../../sdk/src; cc -O2 -Isrc -I../../sdk/include tools/ap_rate.c
+ *   S=../../sdk/src; cc -O2 -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include tools/ap_rate.c
  *     tools/host_ter.c src/ld_core.c src/ld_land.c src/ld_level.c
  *     src/ld_auto.c $S/fix16.c $S/fix16_tab.c $S/fix16_atan.c
  *     $S/fix16_hyp3.c -o ap_rate

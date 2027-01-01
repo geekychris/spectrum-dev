@@ -1,13 +1,15 @@
-/* High-score table (see zxgame.h). */
+/* High-score table (see hiscore.h). */
 #include <stdint.h>
 #include <string.h>
-#include "zxgame.h"
+#include "hiscore.h"
+#include "inputmap.h"
+#include "hiscore_cfg.h"      /* the machine's HS_DEFAULT_NAMES */
 
 hs_entry hs_table[HS_ENTRIES];
 
 void hs_init(uint32_t base)
 {
-    static const char *names[HS_ENTRIES] = {"ZXD", "SPC", "NXT", "ACE", "BOB"};
+    static const char *names[HS_ENTRIES] = HS_DEFAULT_NAMES;
     uint8_t i;
     for (i = 0; i < HS_ENTRIES; i++) {
         memcpy(hs_table[i].name, names[i], 4);

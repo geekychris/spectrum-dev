@@ -41,7 +41,7 @@ def host_reference():
     exe = TRACE / "host_ref"
     src = [HERE / "tools" / "host_ref.c", HERE / "src" / "scene.c", HERE / "src" / "heights.c",
            SDK / "src" / "next" / "voxel.c", SDK / "src" / "fix16.c", SDK / "src" / "fix16_tab.c"]
-    subprocess.run([cc, "-O1", "-I", str(HERE / "src"), "-I", str(SDK / "include"), *map(str, src), "-o", str(exe)],
+    subprocess.run([cc, "-O1", "-I", str(HERE / "src"), "-I", str(SDK / "include"), "-I", str(SDK / "vendor" / "retro-cores" / "z80" / "include"), *map(str, src), "-o", str(exe)],
                    check=True)
     out = subprocess.run([str(exe), str(TRACE)], check=True, capture_output=True, text=True).stdout
     sums = {int(k): int(s) for k, s in re.findall(r"view (\d+) sum (\d+)", out)}

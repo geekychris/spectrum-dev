@@ -1,6 +1,6 @@
 /* The rules (src/hc_core.c on fix16) on the host as a shared library, for
    tools/bot.py's development (tools/botsim.py):
-     cc -O2 -shared -fPIC -Isrc -I../../sdk/include -o build/host/libhc.so tools/sim.c src/hc_core.c \
+     cc -O2 -shared -fPIC -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -o build/host/libhc.so tools/sim.c src/hc_core.c \
         ../../sdk/src/fix16.c ../../sdk/src/fix16_tab.c
    probe() writes the same bytes as src/game.c's probe(). */
 #include <stdint.h>

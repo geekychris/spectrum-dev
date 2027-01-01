@@ -2,7 +2,7 @@
    (amiga_mcp/examples/ace_pilot2/tests: seed 1234 from mission 1, 20000
    ticks) must end in the original's state hash.
 
-     cc -O2 -I../../sdk/include -Isrc -o build/host_check tools/host_check.c src/ap_core.c src/ap_a3d.c ../../sdk/src/fix16*.c
+     cc -O2 -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -Isrc -o build/host_check tools/host_check.c src/ap_core.c src/ap_a3d.c ../../sdk/src/fix16*.c
 */
 #include <stdio.h>
 #include "ap.h"

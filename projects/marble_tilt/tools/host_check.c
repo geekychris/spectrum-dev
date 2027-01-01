@@ -2,7 +2,7 @@
    (tools/orig, on the amiga3d engine): the original's whole autopilot game
    (tests/vectors.h) and games from every level with scripted and autopilot
    input, compared tick by tick through the state hash.
-     cc -O2 -I../src -I../../../sdk/include host_check.c ../src/mt_core.c
+     cc -O2 -I../src -I../../../sdk/include -I../../../sdk/vendor/retro-cores/z80/include host_check.c ../src/mt_core.c
         ../../../sdk/src/fix16.c ../../../sdk/src/fix16_tab.c -o host_check
    (tools/check_core.sh builds and runs it, and the original's twin) */
 #include <stdio.h>

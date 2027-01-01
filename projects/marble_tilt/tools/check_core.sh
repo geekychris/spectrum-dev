@@ -8,8 +8,8 @@ T=${TMPDIR:-/tmp}/marble_tilt_check.$$
 mkdir -p "$T"
 SDK=../../../sdk
 printf '#include <stdint.h>\nuint32_t mulu16(uint16_t a, uint16_t b) { return (uint32_t)a * b; }\n' > "$T/mulu16.c"
-cc -O2 -I../src -I$SDK/include host_check.c ../src/mt_core.c $SDK/src/fix16.c $SDK/src/fix16_tab.c -o "$T/port"
-cc -O2 -DFIX16_Z80_C -I../src -I$SDK/include host_check.c ../src/mt_core.c $SDK/src/fix16.c $SDK/src/fix16_tab.c \
+cc -O2 -I../src -I$SDK/include -I$SDK/vendor/retro-cores/z80/include host_check.c ../src/mt_core.c $SDK/src/fix16.c $SDK/src/fix16_tab.c -o "$T/port"
+cc -O2 -DFIX16_Z80_C -I../src -I$SDK/include -I$SDK/vendor/retro-cores/z80/include host_check.c ../src/mt_core.c $SDK/src/fix16.c $SDK/src/fix16_tab.c \
    "$T/mulu16.c" -o "$T/port_z80"
 cc -O2 -Iorig -Iorig/amiga3d host_check.c orig/mt_core.c orig/amiga3d/a3d_math.c orig/amiga3d/a3d_fix.c -o "$T/orig"
 "$T/port" > "$T/port.txt"

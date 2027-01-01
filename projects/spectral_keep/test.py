@@ -80,7 +80,7 @@ SHOTS.mkdir(exist_ok=True)
 # every time, so the emulator test doesn't hang on how fast a frame is
 if shutil.which("cc"):
     (HERE / "build" / "host").mkdir(parents=True, exist_ok=True)
-    cc = subprocess.run(["cc", "-O2", "-Isrc", "-I../../sdk/include", "-o", "build/host/sim", "tools/sim.c",
+    cc = subprocess.run(["cc", "-O2", "-Isrc", "-I../../sdk/include", "-I../../sdk/vendor/retro-cores/z80/include", "-o", "build/host/sim", "tools/sim.c",
                          "src/game.c", "src/room.c", "src/world.c", "src/levels.c", "src/probe.c", "src/isin.c",
                          "../../sdk/src/zxrle.c"], cwd=HERE, capture_output=True, text=True)
     r = subprocess.run([sys.executable, "tools/bot_stress.py", "20"], cwd=HERE, capture_output=True, text=True) \

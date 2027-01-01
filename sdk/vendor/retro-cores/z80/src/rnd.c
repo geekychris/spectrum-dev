@@ -1,6 +1,6 @@
-/* xorshift16 random numbers (deterministic; see zxgame.h). */
+/* xorshift16 random numbers (deterministic; see rnd.h). */
 #include <stdint.h>
-#include "zxgame.h"
+#include "rnd.h"
 
 static uint16_t rnd_state = 0xACE1;
 

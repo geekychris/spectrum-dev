@@ -2,7 +2,7 @@
 """The bot against the host build of the game's logic (src/game.c):
 a one-player match, as test.py plays it on the Next.
 
-    cc -O2 -shared -fPIC -Isrc -I../../sdk/include -o build/host/libroto.so tools/sim.c src/game.c
+    cc -O2 -shared -fPIC -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -o build/host/libroto.so tools/sim.c src/game.c
     python3 tools/botsim.py
 """
 import ctypes

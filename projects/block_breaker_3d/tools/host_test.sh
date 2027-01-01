@@ -11,6 +11,6 @@ cd "$(dirname "$0")/.."
 mkdir -p build/host
 sed 's#"../bb.h"#"bb.h"#' tools/orig/test_cases.c > build/host/test_cases.c
 cp tools/orig/vectors.h build/host/
-cc -O2 -Wall -Wno-unused-function -Isrc -I../../sdk/include -Ibuild/host -o build/host/port_test \
+cc -O2 -Wall -Wno-unused-function -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -Ibuild/host -o build/host/port_test \
    tools/host_main.c build/host/test_cases.c src/bb_core.c
 build/host/port_test

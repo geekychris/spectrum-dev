@@ -3,7 +3,7 @@
  * a Z80: a 16 x 16 -> 32 multiply (on the Next the Z80N's MUL, through
  * z88dk's library), the shifted products used with Q14 (16384 = 1.0) and
  * Q8 values, a 32-bit integer square root and a Q14 division.
- * Boing Pinball's physics (16-bit units, see its pbz.h) is built on these.
+ * (retro-cores/z80; from spectrum_dev, where Boing Pinball's physics is built on these.)
  * On a host compiler (not __SDCC) the same functions are inline C, so code
  * using them can be tested on the host with the same results.
  */
@@ -58,7 +58,7 @@ static inline int16_t muls(int16_t a, int16_t b) { return (int16_t)(a * b); }
 
 /* sine and cosine in Q14 (16384 = 1.0), 256 steps per turn (0 = 0, 64 = a
    quarter turn): precise enough for thrust and rotation with mul16 / mulq14
-   (zxgame.h's fix_sin is 8.8) */
+   (fix88.h's fix_sin is 8.8) */
 extern const int16_t fix_sin14_tab[256];
 #define fix_sin14(a)  (fix_sin14_tab[(uint8_t)(a)])
 #define fix_cos14(a)  (fix_sin14_tab[(uint8_t)((a) + 64)])

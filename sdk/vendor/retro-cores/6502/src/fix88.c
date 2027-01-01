@@ -1,34 +1,19 @@
-/* 8.8 fixed point and integer helpers (see zxgame.h). */
+/* 8.8 fixed point and integer helpers (see fix88.h). */
 #include <stdint.h>
-#include "zxgame.h"
+#include "fix88.h"
+#include "fixmath.h"
 
 fix8 fix_mul(fix8 a, fix8 b)
 {
-    return (fix8)(((int32_t)a * b) >> 8);
+    return mulq8(a, b);
 }
 
 fix8 fix_div(fix8 a, fix8 b)
 {
-    /* spelled out: zsdcc got ((int32_t)a << 8) / b wrong (returned 0) */
     int32_t n = a;
     int32_t d = b;
     n *= 256;
     return (fix8)(n / d);
-}
-
-uint16_t isqrt16(uint16_t v)
-{
-    uint16_t r = 0, bit = 0x4000;
-    while (bit > v) bit >>= 2;
-    while (bit) {
-        if (v >= r + bit) {
-            v -= r + bit;
-            r = (r >> 1) + bit;
-        }
-        else r >>= 1;
-        bit >>= 2;
-    }
-    return r;
 }
 
 /* atan(t) for t = 0..1 in 1/32 steps, as angle units (256 per turn) */

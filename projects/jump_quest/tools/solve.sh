@@ -7,5 +7,5 @@ SDK=../../sdk
 mkdir -p build
 ARGS="tools/routes.json src/demo.h"
 [ "$1" = "-q" ] && { ARGS=-q; shift; }
-cc -O2 -std=c99 -Wall "$@" -I src -I $SDK/include -o build/solve tools/solve.c src/jq.c $SDK/src/tmap.c $SDK/src/zxrle.c src/levels_data.c && \
+cc -O2 -std=c99 -Wall "$@" -I src -I $SDK/include -I $SDK/vendor/retro-cores/z80/include -o build/solve tools/solve.c src/jq.c $SDK/src/tmap.c $SDK/src/zxrle.c src/levels_data.c && \
 build/solve $ARGS

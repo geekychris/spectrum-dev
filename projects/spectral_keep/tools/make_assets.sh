@@ -15,7 +15,7 @@ python3 tools/gen_gfx.py build/host
 python3 tools/gen_levels.py
 python3 tools/gen_sound.py
 # the host builds of the logic: the port's (tools/bot.py plays it) and the original's
-cc -O2 -Isrc -I../../sdk/include -o build/host/sim tools/sim.c src/game.c src/room.c src/world.c \
+cc -O2 -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -o build/host/sim tools/sim.c src/game.c src/room.c src/world.c \
    src/levels.c src/probe.c src/isin.c ../../sdk/src/zxrle.c
 cc -O2 -w -Itools/orig -o build/host/orig_sim tools/orig_sim.c tools/orig/game.c tools/orig/room.c \
    tools/orig/world.c tools/orig/levels.c
