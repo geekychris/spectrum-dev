@@ -17,31 +17,20 @@
  *   high scores   a small table with three-letter names
  *
  * Next-only parts are in nextgfx.h.
+ *
+ * The CPU core (fixed point, random numbers, the high-score table, maze movement, fixmath.h)
+ * is retro-cores/z80, vendored at sdk/vendor/retro-cores (git subtree); this header includes
+ * its fix88.h, rnd.h, inputmap.h and hiscore.h, so games include only zxgame.h.
  */
 #ifndef ZXGAME_H
 #define ZXGAME_H
 
 #include <stdint.h>
 
-/* ------------------------------------------------------------ fixed point */
+/* ------------------------------------------------------------ fixed point, random (the core) */
 
-typedef int16_t fix8;                       /* 8.8: 256 = 1.0 */
-#define FIX(v)        ((fix8)((v) * 256))
-#define FIX_INT(f)    ((int16_t)((f) >> 8))
-#define FIX_FRAC(f)   ((uint8_t)(f))
-extern const int16_t fix_sin_tab[256];
-#define fix_sin(a)    (fix_sin_tab[(uint8_t)(a)])
-#define fix_cos(a)    (fix_sin_tab[(uint8_t)((a) + 64)])
-extern fix8 fix_mul(fix8 a, fix8 b);
-extern fix8 fix_div(fix8 a, fix8 b);          /* b != 0 */
-extern uint8_t fix_atan2(int16_t dy, int16_t dx);  /* angle 0..255, 0 = +x, 64 = +y */
-extern uint16_t isqrt16(uint16_t v);
-
-/* ------------------------------------------------------------ random */
-
-extern void rnd_seed(uint16_t s);          /* 0 is replaced by 1 */
-extern uint16_t rnd16(void);
-extern uint16_t rnd_range(uint16_t n);     /* 0..n-1 */
+#include "fix88.h"      /* fix8, FIX, fix_sin/fix_cos, fix_mul, fix_div, fix_atan2, isqrt16 */
+#include "rnd.h"        /* rnd_seed, rnd16, rnd_range (xorshift16) */
 
 /* ------------------------------------------------------------ frame timer */
 
@@ -60,21 +49,14 @@ extern uint16_t frame_overruns;            /* frames the game took too long for 
 
 /* ------------------------------------------------------------ input */
 
-#define IN_LEFT   0x01
-#define IN_RIGHT  0x02
-#define IN_UP     0x04
-#define IN_DOWN   0x08
-#define IN_FIRE   0x10
-#define IN_FIRE2  0x20
-#define IN_START  0x40          /* ENTER */
-#define IN_QUIT   0x80          /* BREAK (CAPS+SPACE) */
+/* the IN_* bits (IN_START = ENTER, IN_QUIT = BREAK: CAPS+SPACE), input_read, input_pressed,
+   input_letter, input_letter_pressed: the core's inputmap.h */
+#include "inputmap.h"
 
 extern uint8_t input_kempston;             /* 1 if a Kempston was detected */
 extern void input_init(void);
 /* keys: Q A O P / cursor 5 6 7 8 / Sinclair 1 (6..0) / Sinclair 2 (1..5),
    SPACE or M or 0 = fire, Z = fire2, ENTER = start; plus the Kempston */
-extern uint8_t input_read(void);
-extern uint8_t input_pressed(void);        /* bits that went down since the last read */
 /* latch presses between reads: call input_sample() from frame_hook (every
    interrupt) and input_latch(1); then a tap shorter than a slow game frame
    still shows up in the next input_read()/input_pressed(), once */
@@ -85,10 +67,8 @@ extern uint8_t input_last;                 /* state from the last input_read() *
    T-states less a read; ~300 bytes more) */
 extern void input_fast(void);
 extern uint8_t key_down(uint16_t scancode);/* raw: IN_KEY_SCANCODE_x from <input.h> */
-extern char input_letter(void);            /* a letter key held now ('A'..'Z'), else 0 */
-/* a letter key that went down since the read before the last input_read()
-   (latched ones too, see input_latch), else 0: for typing */
-extern char input_letter_pressed(void);
+/* input_letter_pressed (inputmap.h): a letter key that went down since the read before the
+   last input_read() (latched ones too, see input_latch), else 0: for typing */
 
 /* ------------------------------------------------------------ sound */
 
@@ -161,22 +141,10 @@ extern void text_xor(uint8_t col, uint8_t y, const char *s, uint8_t tall);
 
 /* ------------------------------------------------------------ high scores */
 
-#define HS_ENTRIES 5
-typedef struct { char name[4]; uint32_t score; } hs_entry;
-extern hs_entry hs_table[HS_ENTRIES];
-extern void hs_init(uint32_t base);        /* defaults: base*5, base*4, ... */
-extern int8_t hs_rank(uint32_t score);     /* place 0..4, or -1 */
-extern void hs_insert(int8_t place, const char *name, uint32_t score);
-extern void hs_draw(uint8_t col, uint8_t row);   /* 48K screen */
-/* the initials editor, for any screen: hs_edit_begin(), then each frame
-   input_read() and hs_edit_step(), redraw on HS_EDIT_CHANGED, stop on
-   HS_EDIT_DONE (name[] is the three letters, pos the one being edited) */
-typedef struct { char name[4]; uint8_t pos; } hs_editor;
-#define HS_EDIT_CHANGED 1               /* name or pos changed */
-#define HS_EDIT_TAKEN   2               /* a letter was taken (a sound) */
-#define HS_EDIT_DONE    4
-extern void hs_edit_begin(hs_editor *e);
-extern uint8_t hs_edit_step(hs_editor *e);
+/* hs_table, hs_init, hs_rank, hs_insert and the initials editor (hs_edit_begin, hs_edit_step):
+   the core's hiscore.h (default names: sdk/include/hiscore_cfg.h) */
+#include "hiscore.h"
+extern void hs_draw(uint8_t col, uint8_t row);   /* 48K screen (hiscore48.c) */
 /* initials entry screen (48K screen): typed letters, or UP/DOWN + FIRE; logs
    "<game>: hiscore rank=N" and "<game>: name=XYZ", then inserts the entry */
 extern void hs_enter(int8_t place, uint32_t score, const char *game);

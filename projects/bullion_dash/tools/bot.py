@@ -47,7 +47,7 @@ def build_sim():
     if SO.exists() and all(SO.stat().st_mtime > s.stat().st_mtime for s in srcs + [HERE / "src" / "game.h"]):
         return
     SO.parent.mkdir(exist_ok=True)
-    subprocess.run(["cc", "-O2", "-shared", "-fPIC", *DEFS, "-I", str(HERE / "src"), "-I", str(SDK / "include"),
+    subprocess.run(["cc", "-O2", "-shared", "-fPIC", *DEFS, "-I", str(HERE / "src"), "-I", str(SDK / "include"), "-I", str(SDK / "vendor" / "retro-cores" / "z80" / "include"),
                     *map(str, srcs), "-o", str(SO)], check=True)
 
 

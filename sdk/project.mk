@@ -36,6 +36,9 @@ $(error set NAME before including project.mk)
 endif
 
 SDK_DIR := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+# the Z80 CPU core (fixed point, random numbers, high scores, maze movement): retro-cores/z80,
+# vendored with git subtree; its src/ is compiled into zxsdk.lib with sdk/src
+RC_Z80  := $(SDK_DIR)/vendor/retro-cores/z80
 
 TARGET  ?= zx
 CLIB    ?= sdcc_ix
@@ -93,19 +96,27 @@ $(error TARGET must be zx or zxn, not $(TARGET))
 endif
 
 DEFS := $(if $(filter 1,$(ZX_NO_LOG)),-DZX_NO_LOG)
-CFLAGS  = +$(TARGET) -vn -clib=$(CLIB) $(OPT) -I$(SRC_DIR) -I$(SDK_DIR)/include $(DEFS) $(EXTRA_CFLAGS)
+CFLAGS  = +$(TARGET) -vn -clib=$(CLIB) $(OPT) -I$(SRC_DIR) -I$(SDK_DIR)/include -I$(RC_Z80)/include $(DEFS) $(EXTRA_CFLAGS)
 PRAGMAS = $(if $(wildcard zpragma.inc),-pragma-include:zpragma.inc)
 LDFLAGS = +$(TARGET) -vn -clib=$(CLIB) -startup=$(STARTUP) -zorg=$(ORG) $(PRAGMAS) -m $(EXTRA_LDFLAGS)
 
 SRCS := $(wildcard $(SRC_DIR)/*.c) $(wildcard $(SRC_DIR)/*.asm)
 # The SDK goes into a library, so a program links only the modules it uses.
 # sdk/src/next/ is only for the Next.
-SDK_SRCS := $(wildcard $(SDK_DIR)/src/*.c) $(wildcard $(SDK_DIR)/src/*.asm)
+# sdk/src and the core's src/ as one list in file-name order (C, then asm): the library's object
+# order from before the core moved out, so every game's binary stays byte-identical
+sdk_names = $(sort $(notdir $(wildcard $(SDK_DIR)/src/*.$1) $(wildcard $(RC_Z80)/src/*.$1)))
+sdk_path = $(firstword $(wildcard $(SDK_DIR)/src/$1 $(RC_Z80)/src/$1))
+SDK_SRCS := $(foreach f,$(call sdk_names,c) $(call sdk_names,asm),$(call sdk_path,$f))
+sdk_dups := $(filter $(notdir $(wildcard $(SDK_DIR)/src/*)),$(notdir $(wildcard $(RC_Z80)/src/*)))
+ifneq ($(sdk_dups),)
+$(error sdk/src and retro-cores/z80/src both have $(sdk_dups))
+endif
 ifeq ($(TARGET),zxn)
 SDK_SRCS += $(wildcard $(SDK_DIR)/src/next/*.c) $(wildcard $(SDK_DIR)/src/next/*.asm)
 endif
 OBJS := $(patsubst $(SRC_DIR)/%,$(OBJDIR)/%.o,$(SRCS)) $(EXTRA_OBJS)
-SDK_OBJS := $(patsubst $(SDK_DIR)/src/%,$(OBJDIR)/sdk/%.o,$(SDK_SRCS))
+SDK_OBJS := $(patsubst $(SDK_DIR)/src/%,$(OBJDIR)/sdk/%.o,$(patsubst $(RC_Z80)/src/%,$(SDK_DIR)/src/%,$(SDK_SRCS)))
 SDK_LIB := $(BUILD)/zxsdk.lib
 
 # Banked builds (Next; sdk/include/zxbank.h): in the project Makefile, before the include,
@@ -178,7 +189,7 @@ $(OUT): $(OBJS) $(SDK_LIB) $(wildcard zpragma.inc)
 	   [ $$((0x$$sz)) -gt 0 ] && echo "memory: $(NAME) $${n#__} $$((0x$$sz)) of $$u bytes from 0x$$(printf %04X $$((0x$$(v $${n}_head) & 0xFFFF)))"; done; true
 
 # every object depends on all headers: simple and safe for small projects
-HDRS := $(wildcard $(SRC_DIR)/*.h) $(wildcard $(SDK_DIR)/include/*.h)
+HDRS := $(wildcard $(SRC_DIR)/*.h) $(wildcard $(SDK_DIR)/include/*.h) $(wildcard $(RC_Z80)/include/*.h)
 
 $(OBJDIR)/%.c.o: $(SRC_DIR)/%.c $(HDRS) | $(OBJDIR)
 	zcc $(CFLAGS) -c $< -o $@
@@ -190,6 +201,12 @@ $(OBJDIR)/sdk/%.c.o: $(SDK_DIR)/src/%.c $(HDRS) | $(OBJDIR)/sdk
 	zcc $(CFLAGS) -c $< -o $@
 
 $(OBJDIR)/sdk/%.asm.o: $(SDK_DIR)/src/%.asm | $(OBJDIR)/sdk
+	zcc $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/sdk/%.c.o: $(RC_Z80)/src/%.c $(HDRS) | $(OBJDIR)/sdk
+	zcc $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/sdk/%.asm.o: $(RC_Z80)/src/%.asm | $(OBJDIR)/sdk
 	zcc $(CFLAGS) -c $< -o $@
 
 $(OBJDIR)/sdk/next/%.c.o: $(SDK_DIR)/src/next/%.c $(HDRS) | $(OBJDIR)/sdk/next

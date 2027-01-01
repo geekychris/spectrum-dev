@@ -61,10 +61,10 @@ else:
 BT.mkdir(exist_ok=True)
 host = BT / "hash_host"
 sdk = ROOT / "sdk"
-subprocess.run(["cc", "-O1", "-w", "-I", str(HERE / "src"), "-I", str(sdk / "include"), "-o", str(host),
+subprocess.run(["cc", "-O1", "-w", "-I", str(HERE / "src"), "-I", str(sdk / "include"), "-I", str(sdk / "vendor" / "retro-cores" / "z80" / "include"), "-o", str(host),
                 str(HERE / "tools" / "hash_host.c")]
                + [str(HERE / "src" / f) for f in ("bot.c", "game.c", "colour.c", "trig.c", "models.c")]
-               + [str(sdk / "src" / "fix88.c"), str(sdk / "src" / "fix88_tab.c"), "-lm"], check=True)
+               + [str(sdk / "vendor" / "retro-cores" / "z80" / "src" / "fix88.c"), str(sdk / "vendor" / "retro-cores" / "z80" / "src" / "fix88_tab.c"), "-lm"], check=True)
 
 
 def host_hashes(players, ticks):

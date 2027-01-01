@@ -1,6 +1,6 @@
 /* voxeltest's views drawn on the host by voxel.c's C reference: the sums
    the Next must log, and PPM pictures.
-     cc -I../src -I../../../sdk/include host_ref.c ../src/scene.c ../src/heights.c
+     cc -I../src -I../../../sdk/include -I../../../sdk/vendor/retro-cores/z80/include host_ref.c ../src/scene.c ../src/heights.c
         ../../../sdk/src/next/voxel.c ../../../sdk/src/fix16.c ../../../sdk/src/fix16_tab.c */
 #include <stdio.h>
 #include <string.h>

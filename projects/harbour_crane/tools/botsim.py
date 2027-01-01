@@ -3,7 +3,7 @@
 container loaded by hand, then three dropped past the stern (game over),
 as test.py plays it on the Next.
 
-    cc -O2 -shared -fPIC -Isrc -I../../sdk/include -o build/host/libhc.so tools/sim.c src/hc_core.c \\
+    cc -O2 -shared -fPIC -Isrc -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -o build/host/libhc.so tools/sim.c src/hc_core.c \\
        ../../sdk/src/fix16.c ../../sdk/src/fix16_tab.c
     python3 tools/botsim.py
 """

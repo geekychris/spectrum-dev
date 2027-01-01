@@ -2,7 +2,7 @@
    long autopilot fight (amiga_mcp/examples/tank_duel/tests: seed 1234 from
    round 1, 9000 ticks) must end in the original's state hash.
 
-     cc -O2 -I../../sdk/include -Isrc -o build/host_check tools/host_check.c src/td_core.c src/td_fix.c
+     cc -O2 -I../../sdk/include -I../../sdk/vendor/retro-cores/z80/include -Isrc -o build/host_check tools/host_check.c src/td_core.c src/td_fix.c
 */
 #include <stdio.h>
 #include "td.h"

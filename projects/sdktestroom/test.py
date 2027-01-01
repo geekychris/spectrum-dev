@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as d:
 sdk = ROOT / "sdk"
 with tempfile.TemporaryDirectory() as d:
     exe = Path(d) / "cases"
-    r = subprocess.run(["cc", "-std=c99", "-Wall", "-I", str(HERE / "src"), "-I", str(sdk / "include"), "-o", str(exe),
+    r = subprocess.run(["cc", "-std=c99", "-Wall", "-I", str(HERE / "src"), "-I", str(sdk / "include"), "-I", str(sdk / "vendor" / "retro-cores" / "z80" / "include"), "-o", str(exe),
                         str(HERE / "src" / "host_main.c"), str(HERE / "src" / "plat_cases.c"),
                         str(HERE / "src" / "rooms_data.c"), str(sdk / "src" / "tmap.c"), str(sdk / "src" / "plat.c"),
                         str(sdk / "src" / "zxrle.c")], capture_output=True, text=True)

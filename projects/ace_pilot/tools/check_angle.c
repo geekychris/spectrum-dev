@@ -1,6 +1,6 @@
 /* port check: game.c's fast angle_to against the original's scan
    (angle_to_scan), on random and boundary vectors. Host build:
-   cc -I src -I ../../sdk/include tools/check_angle.c src/trig.c src/models.c ../../sdk/src/fix88.c ../../sdk/src/fix88_tab.c */
+   cc -I src -I ../../sdk/include -I ../../sdk/vendor/retro-cores/z80/include tools/check_angle.c src/trig.c src/models.c ../../sdk/vendor/retro-cores/z80/src/fix88.c ../../sdk/vendor/retro-cores/z80/src/fix88_tab.c */
 #include <stdio.h>
 #include <stdlib.h>
 void sfx_gunfire(void) {}

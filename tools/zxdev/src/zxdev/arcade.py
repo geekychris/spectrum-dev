@@ -242,7 +242,7 @@ _common_key: dict = {}
 def _launch_common(menu_bin: Path) -> str:
     """the part of the launch key every game shares: the menu, NextZXOS's card,
     this file (the launch line's form), the emulator binary, and the SDK's
-    sources (sdk/src, sdk/include: input, file, Layer 2 code the menu and
+    sources (sdk/src, sdk/include, the vendored core: input, file, Layer 2 code the menu and
     the games use), once per run"""
     import hashlib
     k = str(menu_bin)
@@ -251,7 +251,7 @@ def _launch_common(menu_bin: Path) -> str:
         emu = ROOT / "third_party" / "zesarux" / "src" / "zesarux"
         for p in (menu_bin, base_image(), Path(__file__), emu):
             h.update(buildcache.hash_file(p).encode())
-        for top in (ROOT / "sdk" / "src", ROOT / "sdk" / "include"):
+        for top in (ROOT / "sdk" / "src", ROOT / "sdk" / "include", ROOT / "sdk" / "vendor"):
             for f in sorted(top.rglob("*")):
                 if f.is_file():
                     h.update(str(f.relative_to(ROOT)).encode() + buildcache.hash_file(f).encode())
