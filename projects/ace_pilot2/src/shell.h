@@ -29,6 +29,7 @@ typedef struct {
 
 extern Probe ap_probe;
 extern uint8_t autopilot;
+extern uint8_t title_mission;           /* flown behind the title: test.py sets it */
 
 /* the front end (bank 22) */
 void front_init(const uint8_t *font);

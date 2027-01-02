@@ -31,6 +31,7 @@
 
 Probe ap_probe;
 uint8_t autopilot;
+uint8_t title_mission = 1;
 
 static uint16_t map(uint8_t bank) { uint16_t old = bank_mapped(); BANK_MAP(bank); return old; }
 static void unmap(uint16_t old) { ZXN_WRITE_MMU0((uint8_t)(old >> 8)); ZXN_WRITE_MMU1((uint8_t)old); }

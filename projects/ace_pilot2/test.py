@@ -1,7 +1,8 @@
 """Ace Pilot 2 - plays the game through the harness (the original's rules, banked on the Next).
 
-1. Boots to the title, the autopilot flying behind it. Its state hash at ticks 300 and 600 must be the
-   host's (tools/trace.c: the original's rules built with a 32-bit int).
+1. Boots to the title, the autopilot flying behind it. Its state hash must be the host's (tools/trace.c,
+   built here with cc: the original's rules with a 32-bit int): mission 1 at ticks 300 and 600, then
+   missions 2-8 at tick 300.
 2. Recorded from reset: SPACE, the briefing, B gives the Swallow to the autopilot, which takes off and
    flies the patrol line to its first marker (100 points). The recording is replayed twice: every frame
    hash must match.
@@ -12,6 +13,7 @@ BANKED, sdk/include/zxbank.h): checked in the map.
 """
 import re
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -25,7 +27,7 @@ NEX = HERE / "build" / "ace_pilot2.nex"
 MAP = HERE / "build" / "ace_pilot2.map"
 SHOTS = HERE / "screenshots"
 REC = HERE / "build" / "bot-game.json"
-HOST = {300: "4681F949", 600: "C8A7B367"}       # tools/trace.c
+TRACE = HERE / "build" / "trace"
 failures = []
 
 
@@ -40,6 +42,31 @@ def probe(e):
     v = struct.unpack("<8Biii", e.read_mem("ap_probe", 20))
     keys = ("state", "lives", "mission", "autopilot", "phase", "hp", "won", "over", "score", "tick", "alt")
     return dict(zip(keys, v))
+
+
+def build_trace():
+    """tools/trace.c with the rules, for the host (the command in tools/host_check.c)."""
+    sdk = ROOT / "sdk"
+    TRACE.parent.mkdir(exist_ok=True)
+    subprocess.run(["cc", "-O2", f"-I{sdk / 'include'}", f"-I{sdk / 'vendor/retro-cores/z80/include'}",
+                    f"-I{HERE / 'src'}", "-o", str(TRACE), str(HERE / "tools" / "trace.c"),
+                    *map(str, sorted((HERE / "src").glob("ap_*.c"))),
+                    *(str(sdk / "src" / f"fix16{s}.c") for s in ("", "_tab", "_atan", "_exp"))], check=True)
+
+
+def host_hash(mission, tick):
+    out = subprocess.run([str(TRACE), str(tick), str(mission)], check=True, capture_output=True, text=True).stdout
+    m = re.search(rf"^tick={tick} hash=(\w{{8}})", out, re.M)
+    return m and m.group(1)
+
+
+def same_as_host(e, mission, tick, since=None):
+    want = host_hash(mission, tick)
+    e.run_until(f"trace tick={tick} hash=", 3000, since=since)
+    e.run(5)
+    m = re.search(rf"trace tick={tick} hash=(\w{{8}})", e.log_text(0 if since is None else since))
+    check(f"mission {mission}, tick {tick}: the state hash is the host's", m is not None and m.group(1) == want,
+          f"{m and m.group(1)} != {want}")
 
 
 def shot(e, name):
@@ -57,17 +84,18 @@ m = re.search(r"^__BSS_END_tail\s+= \$([0-9A-F]+)", mp, re.M)
 check("resident code and data end below 0xF000", m is not None and int(m.group(1), 16) < 0xF000, m and m.group(1))
 
 # ------------------------------------------------------------ 1. the title's flight, against the host
+build_trace()
 with Emulator(machine="next") as e:
     e.load(NEX)
     check("boots to the title", e.run_until("ap: ready", 3000))
     e.run(100)
     shot(e, "title.png")
-    for tick, want in HOST.items():
-        e.run_until(f"trace tick={tick} hash=", 3000)
-        e.run(5)
-        m = re.search(rf"trace tick={tick} hash=(\w{{8}})", e.log_text(0))
-        check(f"tick {tick}: the state hash is the host's", m is not None and m.group(1) == want,
-              f"{m and m.group(1)} != {want}")
+    for tick in (300, 600):
+        same_as_host(e, 1, tick)
+    for mission in range(2, 9):
+        e.poke("title_mission", mission)
+        e.run(10)                            # (the title starts that mission on its next tick)
+        same_as_host(e, mission, 300, since=e.log_cursor())
 
 # ------------------------------------------------------------ 2. the bot takes off (recorded), then the replays
 with Emulator(machine="next") as e:
@@ -82,7 +110,7 @@ with Emulator(machine="next") as e:
     e.press("B")
     check("B gives the Swallow to the autopilot", e.run_until("ap: autopilot=1", 50))
     check("it takes off", e.run_until("ap: take off mission=1", 300))
-    check("the bot makes progress: the first patrol marker", e.run_until("ap: marker n=1 ", 2500))
+    check("the bot makes progress: the first patrol marker", e.run_until("ap: marker n=1 score=100\n", 2500))
     e.run(20)                                # (the rest of the line; the probe is filled once a game frame)
     p = probe(e)
     check("... and scores", p["score"] >= 100, str(p))
@@ -114,6 +142,8 @@ with Emulator(machine="next") as e:
             e.press("SPACE")
             check("... SPACE takes off", e.run_until("ap: take off", 200))
     check("no lives left: game over", e.run_until("ap: gameover", 100))
+    why = re.findall(r"ap: failed why=(\S+)", e.log_text(0))
+    check("each crash is logged as why=0", why == ["0"] * 3, str(why))
     e.run(20)
     p = probe(e)
     check("the score is kept from life to life", p["score"] >= score and p["lives"] == 0, str(p))

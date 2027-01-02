@@ -49,7 +49,7 @@ static void message(const char *s, uint16_t ticks)
 static void title(void)
 {
     autopilot = 0;
-    ap_new_game(&g, 1, 1);
+    ap_new_game(&g, 1, title_mission);
     set_state(ST_TITLE);
     zx_log("ap: title\n");
 }
@@ -99,14 +99,14 @@ static void events(void)
         case APE_EDGE: message("TURN BACK", 40); break;
         case APE_WAYPOINT:
             message("MARKER", 40);
-            zx_log("ap: marker n=%d score=%ld\n", e->a, (long)g.score);
+            zx_log("ap: marker n=%ld score=%ld\n", (long)e->a, (long)g.score);
             break;
         case APE_OBJECTIVE: message("OBJECTIVE", 40); break;
         case APE_HOMEWARD: message("RETURN TO BASE", 75); zx_log("ap: homeward\n"); break;
         case APE_CRASH: if (!e->a) zx_log("ap: crash\n"); break;
         case APE_DOWN: message("YOU ARE HIT BADLY", 60); zx_log("ap: shot down\n"); break;
-        case APE_DONE: zx_log("ap: done mission=%d score=%ld\n", e->a, (long)g.score); break;
-        case APE_FAILED: message("MISSION FAILED", 75); zx_log("ap: failed why=%d\n", e->a); break;
+        case APE_DONE: zx_log("ap: done mission=%ld score=%ld\n", (long)e->a, (long)g.score); break;
+        case APE_FAILED: message("MISSION FAILED", 75); zx_log("ap: failed why=%ld\n", (long)e->a); break;
         }
     }
     g.nev = 0;
@@ -154,7 +154,7 @@ static void tick(void)
         g.nev = 0;
         /* test.py: the Next flies the same war as the host (tools/trace.c) */
         if (!(g.tick % 100)) zx_log("ap: trace tick=%ld hash=%08lX\n", (long)g.tick, (unsigned long)ap_state_hash(&g));
-        if (g.phase >= PH_DONE || g.over) ap_new_game(&g, 1, 1);
+        if (g.phase >= PH_DONE || g.over || g.mission != title_mission) ap_new_game(&g, 1, title_mission);
         if (pressed && timer > 12) {
             ap_new_game(&g, (uint32_t)frame_count | 1, 1);
             zx_log("ap: start lives=%u\n", (uint8_t)g.lives);
