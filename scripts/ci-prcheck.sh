@@ -3,7 +3,7 @@
 #
 #   stage 1 (always, hard fail): zxdev unit tests + sdk/tools tests
 #   stage 2 (heavy): debugger / disassembler round trip / coverage, dbtest, asm48 walkthrough replay and test,
-#     Playwright UI tests.
+#     the build and walkthrough replay of every other project with a walkthrough.inputs (not WIP), Playwright UI tests.
 #     Each runs only if its toolchain is present (sjasmplus, z88dk, or a working docker daemon; the built ZEsarUX; Playwright+Chromium),
 #     otherwise it prints "SKIP: <name> (<reason>)". Nothing here needs a docker daemon or requests docker-cli.
 #
@@ -12,6 +12,8 @@
 # PRCHECK_ALLOW_UI_SKIP_NO_LIBS=1  allow the "ui" skip, but only when Chromium's launch log (build/ui/chromium-launch.log) shows
 #                   "error while loading shared libraries" (or ci-provision.sh's ldd marker is non-empty). Needs root to fix: CS-821.
 #                   TEMPORARY: remove the flag once CS-821 is rolled out. Any other Chromium failure stays fatal. The launch log (build/ui/chromium-launch.log) is printed on any ui skip.
+# PRCHECK_PARALLEL=N walkthrough games built and replayed at once (default 4)
+# PRCHECK_JOBS=N     make -j for each of those builds (default 2)
 # PRCHECK_ALLOW_SKIP="name,name"  heavy tests whose SKIP does not fail strict mode. They are still reported as
 #                   "SKIP (allowed)" with their reason, never as PASS. cloudstack.build.yaml allows none.
 # The log shows what ran: each PASS row carries its count, skips inside a passing suite are printed as "partial skip:",
@@ -93,8 +95,13 @@ run_heavy() {
   if [ -n "$why" ]; then skip "$name" "$why"; return; fi
   local log="$LOGDIR/$(echo "$name" | tr -c 'A-Za-z0-9' _).log"
   "$@" >"$log" 2>&1
-  local rc=$?
-  if [ $rc -ne 0 ]; then fail "$name" "$log"; return; fi
+  judge "$name" "$log" $?
+}
+
+# judge <name> <log> <exit status>: the row of a heavy test that has run
+judge() {
+  local name="$1" log="$2"
+  if [ "$3" -ne 0 ]; then fail "$name" "$log"; return; fi
   # a script test that skips itself prints "SKIP: ..." and exits 0. For pytest, only "no test passed" is a SKIP:
   # a partial skip (some tests passed) is a pass, its skips are listed in the log tail.
   local s
@@ -102,6 +109,16 @@ run_heavy() {
   if [ -z "$s" ] && grep -qE '^[0-9]+ skipped' "$log" && ! grep -qE '[0-9]+ passed' "$log"; then s=$(grep -E '^SKIPPED ' "$log" | head -n 1); fi
   if [ -n "$s" ]; then skip "$name" "${s#SKIP*: }"
   else pass "$name" "$log"; fi
+}
+
+# walk_one <game>: build it and replay its walkthrough; runs beside other games, so it only writes files
+walk_one() {
+  local g="$1" t0=$SECONDS
+  if ! "$ZX" build "$g" -j"${PRCHECK_JOBS:-2}" >"$LOGDIR/build-$g.log" 2>&1; then echo "walkthrough $g: build failed"; return; fi
+  ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
+    python "projects/$g/test_walkthrough.py" >"$LOGDIR/walk-$g.log" 2>&1
+  echo $? >"$LOGDIR/walk-$g.rc"
+  echo "walkthrough $g: done in $((SECONDS - t0)) s"
 }
 
 reason_asm() { have_asm || echo "missing sjasmplus (scripts/ci-provision.sh)"; }
@@ -136,6 +153,9 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   # PRCHECK_ONLY=ui runs just the ui row (unit tests of this script use it)
   if [ -z "${PRCHECK_ONLY:-}" ]; then
   run_heavy "debugger"           "$(reason_both)" python tools/zxdev/tests/test_debugger.py
+  # projects share the SDK's compiled objects, within this run only
+  export ZX_OBJ_CACHE="$PWD/build/objcache"
+  rm -rf "$ZX_OBJ_CACHE"
   dbtest_build_failed=0
   asm48_build_failed=0
   if [ -z "$(reason_asm)" ]; then "$ZX" build asm48 >"$LOGDIR/build-asm48.log" 2>&1 || { fail "build asm48" "$LOGDIR/build-asm48.log"; asm48_build_failed=1; }; fi
@@ -161,6 +181,31 @@ if [ "${PRCHECK_FAST:-0}" != "1" ]; then
   run_heavy "asm48 walkthrough replay" "$r" env ZX_REQUIRE_WALKTHROUGH_MATCH="${ZX_REQUIRE_WALKTHROUGH_MATCH:-1}" \
     python projects/asm48/test_walkthrough.py
   run_heavy "asm48 test" "$r" python projects/asm48/test.py
+
+  # every other walkthrough: build the game, replay it (a new walkthrough.inputs is gated without editing this script).
+  # PRCHECK_PARALLEL games at a time; the rows are written afterwards, in name order.
+  walk=()
+  for d in $(printf '%s\n' projects/*/walkthrough.inputs | LC_ALL=C sort); do
+    g="$(basename "$(dirname "$d")")"
+    [ "$g" = asm48 ] && continue
+    [[ "$g" =~ ^[A-Za-z0-9_-]+$ ]] || { fail "walkthrough: bad project name" /dev/null; continue; }
+    [ -f "projects/$g/WIP" ] && continue
+    GATE_FILES+=("projects/$g/test_walkthrough.py")
+    walk+=("$g")
+  done
+  r="$(reason_both)"; [ -z "$r" ] && ! have_c && r="missing z88dk zcc (scripts/ci-provision.sh)"
+  if [ -z "$r" ]; then
+    export ZX LOGDIR
+    export -f walk_one
+    printf '%s\n' "${walk[@]}" | xargs -P "${PRCHECK_PARALLEL:-4}" -I{} bash -c 'walk_one "$1"' _ {}
+  fi
+  for g in "${walk[@]}"; do
+    name="$g walkthrough replay"
+    if [ -n "$r" ]; then skip "$name" "$r"
+    elif [ -f "$LOGDIR/walk-$g.rc" ]; then judge "$name" "$LOGDIR/walk-$g.log" "$(cat "$LOGDIR/walk-$g.rc")"
+    else fail "build $g" "$LOGDIR/build-$g.log"; skip "$name" "build failed"
+    fi
+  done
 
   fi
   r="$(reason_both)"; [ -z "$r" ] && ! have_ui && r="playwright not installed"

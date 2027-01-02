@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough scairy_fun --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title of Scairy Fun", "expect": "scairy: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "1a24e9ef43e3a2ed6c9de3f70aac1615"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE rides route 1"}
+{"frame": 300, "expect": "scairy: state intro route 1"}
+{"frame": 350, "checkpoint": "intro", "screen_hash": "a0e815085f7eed0b0fc8dae1fe3db8b0"}
+{"frame": 500, "expect": "scairy: state play route 1"}
+{"frame": 500, "action": "hold", "keys": "Q", "caption": "The ride is under way: Q drives, O and P steer"}
+{"frame": 600, "checkpoint": "driving", "screen_hash": "9bd34d5585821cb922ba5b0ca9594006"}
+{"frame": 700, "action": "release"}
+{"frame": 900, "caption": "Further along, the score multiplier goes up", "expect": "scairy: ev mult_up a=2"}
+{"frame": 900, "checkpoint": "multiplier", "screen_hash": "36d6d9e7173415ae80dc8fe972f1b6e9"}

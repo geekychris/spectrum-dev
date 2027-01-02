@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough stack_tower --record fills the screen_hash of every checkpoint
+{"frame": 120, "caption": "The title screen: the tower's painting, the mode and level choice", "expect": "stack: ready"}
+{"frame": 120, "checkpoint": "title", "screen_hash": "161d5c5b7003394aa81fbbbee20f0330"}
+{"frame": 140, "action": "press", "keys": "SPACE", "caption": "SPACE starts a Marathon game at level 1"}
+{"frame": 190, "expect": "start marathon level=1"}
+{"frame": 240, "caption": "The first piece hangs at the top of the tower"}
+{"frame": 240, "checkpoint": "playing", "screen_hash": "05690f4788dcecb9f8bea09779eb2af8"}
+{"frame": 250, "action": "press", "keys": "P", "caption": "P turns the tower under the piece"}
+{"frame": 280, "action": "press", "keys": "Q", "caption": "Q rotates the piece"}
+{"frame": 320, "action": "press", "keys": "A", "caption": "A drops it"}
+{"frame": 390, "action": "press", "keys": "O", "caption": "Turn the other way for the next piece"}
+{"frame": 420, "action": "press", "keys": "O"}
+{"frame": 450, "action": "press", "keys": "A", "caption": "and drop it beside the first"}
+{"frame": 560, "caption": "Two pieces are stacked and the score has moved"}
+{"frame": 560, "checkpoint": "stacked", "screen_hash": "41033ec14c4449a789e4435418dd8e31"}

@@ -56,7 +56,10 @@ def test_failing_stage1_fails(tmp_path):
     assert r.returncode == 1
 
 
-ALL_HEAVY = "debugger,disasm round trip,disasm coverage,dbtest,asm48 walkthrough replay,asm48 test,ui"
+# every game with a walkthrough, discovered as the script does it
+WALKTHROUGHS = sorted(p.parent.name for p in (ROOT / "projects").glob("*/walkthrough.inputs"))
+ALL_HEAVY = ",".join(["debugger", "disasm round trip", "disasm coverage", "dbtest", "asm48 test", "ui",
+                      *(f"{g} walkthrough replay" for g in WALKTHROUGHS)])
 
 
 def test_allowed_skip_is_reported_but_not_fatal_in_strict(tmp_path):
@@ -156,14 +159,14 @@ def test_ui_failure_still_fails(tmp_path):
     assert "FAIL" in r.stdout
 
 
-def _c_run(tmp_path, failing=""):
+def _c_run(tmp_path, failing="", zx=""):
     """full heavy stage with fake tools: `python` and zx only log their calls"""
     bindir = tmp_path / "bin"
     bindir.mkdir()
     calls = tmp_path / "calls.log"
     scripts = {
         "python": f'echo "python $* [C=${{ZX_REQUIRE_C_ROUNDTRIP:-}}]" >>"{calls}"',
-        "zx": f'echo "zx $*" >>"{calls}"; [ "$2" != "{failing}" ]',
+        "zx": f'echo "zx $*" >>"{calls}"; {zx.replace("{calls}", str(calls)) or ":"}; [ "$2" != "{failing}" ]',
         "zcc": "exit 0", "sjasmplus": "exit 0", "zesarux": "exit 0",
     }
     for name, body in scripts.items():
@@ -193,6 +196,39 @@ def test_c_build_failure_fails_gate(tmp_path, project):
     assert r.returncode == 1
     assert f"FAIL: build {project}" in r.stdout
     assert any("projects/dbtest/test.py" in c for c in calls) == (project != "dbtest")
+
+
+def test_every_walkthrough_is_built_and_replayed(tmp_path):
+    r, calls = _c_run(tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "SKIP" not in r.stdout
+    for g in WALKTHROUGHS:
+        build = next(i for i, c in enumerate(calls) if c == f"zx build {g}" or c.startswith(f"zx build {g} "))
+        replay = next(i for i, c in enumerate(calls) if f"projects/{g}/test_walkthrough.py" in c)
+        assert build < replay, g
+
+
+def test_walkthrough_games_run_side_by_side_and_share_sdk_objects(tmp_path):
+    r, calls = _c_run(tmp_path, zx='echo "start $2 $ZX_OBJ_CACHE" >>"{calls}"; sleep 0.2; echo "end $2" >>"{calls}"')
+    assert r.returncode == 0, r.stdout + r.stderr
+    events = [c.split() for c in calls if c.split()[0] in ("start", "end") and c.split()[1] in WALKTHROUGHS
+              and c.split()[1] != "asm48"]
+    running = peak = 0
+    for event in events:
+        running += 1 if event[0] == "start" else -1
+        peak = max(peak, running)
+    assert 1 < peak <= 4
+    assert {e[2] for e in events if e[0] == "start"} == {str(ROOT / "build" / "objcache")}
+    rows = re.findall(r"PASS\s+(\S+) walkthrough replay", r.stdout)
+    assert rows == ["asm48", *(g for g in WALKTHROUGHS if g != "asm48")], "rows stay in one order"
+
+
+def test_walkthrough_build_failure_fails_gate(tmp_path):
+    r, calls = _c_run(tmp_path, failing="dot_chase")
+    assert r.returncode == 1
+    assert "FAIL: build dot_chase" in r.stdout
+    assert not any("projects/dot_chase/test_walkthrough.py" in c for c in calls)
+    assert any("projects/emberkeep/test_walkthrough.py" in c for c in calls)
 
 
 def test_verify_has_no_allow_skip():
@@ -234,7 +270,8 @@ def test_every_test_file_is_run_or_listed(tmp_path):
     r = run(tmp_path)
     gate = {"sdk/tools/test_tools.py", "projects/dbtest/test.py", "projects/asm48/test.py", "projects/asm48/test_walkthrough.py",
             "tools/zxdev/tests/test_debugger.py", "tools/zxdev/tests/test_disasm_roundtrip.py",
-            "tools/zxdev/tests/test_disasm_coverage.py"}
+            "tools/zxdev/tests/test_disasm_coverage.py",
+            *(f"projects/{g}/test_walkthrough.py" for g in WALKTHROUGHS)}
     listed = dict(re.findall(r"^not run: (\S+\.py) \((.+)\)$", r.stdout, re.M))
     found = set()
     for top in ("projects", "sdk", "tools/zxdev/tests"):

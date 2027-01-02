@@ -1,0 +1,13 @@
+# walkthrough script: ./zx walkthrough rolling_steel --record fills the screen_hash of every checkpoint
+{"frame": 200, "caption": "The title screen, with the courses' attract demo", "expect": "rs: ready"}
+{"frame": 200, "checkpoint": "title", "screen_hash": "8ce0f1fd49d0d4acede6018408b26c39"}
+{"frame": 220, "action": "press", "keys": "SPACE", "caption": "SPACE starts on course 1"}
+{"frame": 300, "expect": "rs: state 1 level=1"}
+{"frame": 420, "caption": "The marble waits at the top of the first course"}
+{"frame": 420, "checkpoint": "start", "screen_hash": "68ea7f1d41e96b4a587026dc151dc8e2"}
+{"frame": 430, "action": "hold", "keys": "Q", "caption": "Hold Q to push the marble away from the camera"}
+{"frame": 510, "action": "release"}
+{"frame": 530, "action": "press", "keys": "B", "caption": "B hands the marble to the autopilot"}
+{"frame": 600, "expect": "rs: autopilot 1"}
+{"frame": 900, "caption": "The autopilot rolls down the course against the clock"}
+{"frame": 900, "checkpoint": "rolling", "screen_hash": "64a54b818d81e13ce0d56ba6c1276456"}

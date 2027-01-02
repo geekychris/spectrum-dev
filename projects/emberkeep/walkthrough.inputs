@@ -1,0 +1,13 @@
+# walkthrough script: ./zx walkthrough emberkeep --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title: the deepest delvers and what to look for", "expect": "ember: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "329326c68b24d368c253d5172f9aa88c"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE begins in the first chamber"}
+{"frame": 300, "expect": "ember: mode=playing"}
+{"frame": 400, "checkpoint": "chamber", "screen_hash": "721d997cebf7cdcd83932d72fc52bb97"}
+{"frame": 420, "action": "hold", "keys": "P", "caption": "Hold P to walk right by lantern light"}
+{"frame": 520, "action": "release"}
+{"frame": 540, "action": "hold", "keys": "Q", "caption": "A rune is picked up: one of three, 100 points"}
+{"frame": 600, "action": "release"}
+{"frame": 620, "expect": "ember: score=100"}
+{"frame": 620, "expect": "ember: runes=2"}
+{"frame": 750, "checkpoint": "first-rune", "screen_hash": "7ecf3bbd3fcb20a6bb3fd6ca490e7bba"}

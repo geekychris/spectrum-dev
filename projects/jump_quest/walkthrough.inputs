@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough jump_quest --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title: pick one or two players, RJ or Dale", "expect": "jq: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "ac73469a4e508d3d11a5770de5d1061b"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1 as RJ"}
+{"frame": 300, "expect": "jq: start character=0 players=1 demo=0"}
+{"frame": 380, "checkpoint": "level1", "screen_hash": "5b202f60903fcf7334e8965c3dd35df3"}
+{"frame": 400, "action": "hold", "keys": "P", "caption": "Hold P to walk right"}
+{"frame": 500, "action": "press", "keys": "Q", "caption": "Q jumps"}
+{"frame": 520, "checkpoint": "jump", "screen_hash": "cc553c214b1675ac1ecfb6324d23bed5"}
+{"frame": 560, "action": "release"}
+{"frame": 600, "caption": "A tumble: one life gone, the level starts again", "expect": "jq: died lives=2"}
+{"frame": 850, "checkpoint": "again", "screen_hash": "c3d1fe8868cbc06bab978b4954106b69"}

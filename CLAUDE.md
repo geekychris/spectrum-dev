@@ -170,6 +170,10 @@ Details: docs/emulator-harness.md.
   number above 0xFFFF is an error (it used to hang read_mem).
 - Emulators started by the harness (ZXH_PARENT_WATCH=1) exit by themselves when
   their parent process dies (zxh.c watchdog): no orphans from killed scripts.
+- z88dk-z80asm takes ~10 KB of memory and ~150 us per byte of `BINARY` data (1 MB of pictures was
+  over 8 GB): project.mk assembles src/*.asm through sdk/tools/binasm.py, which gives it `DEFS` and
+  patches the bytes into the object (same object). ZX_OBJ_CACHE=<dir> (pr-check) shares the SDK's
+  C objects between projects (sdk/tools/objcache.py).
 - Builds go through a shared cache (scripts/buildcache.py, used by bin/zx-make for a
   plain build): key = the project's files (not build/, screenshots, docs, test.py,
   arcade.json) + the SDK + zx-make + the toolchain image id; outputs (the files in

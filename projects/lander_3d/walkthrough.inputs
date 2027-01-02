@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough lander_3d --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title, with the autopilot flying a demo over the Moon", "expect": "ld: state TITLE"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "359e5a45a6167bf79d60ab2cef6e8b58"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts Moon 1"}
+{"frame": 300, "expect": "ld: level MOON 1 seed 2026"}
+{"frame": 300, "checkpoint": "moon1", "screen_hash": "d0b3721181090b8a1aba6f04fc84af1d"}
+{"frame": 400, "action": "press", "keys": "B", "caption": "B turns on the autopilot"}
+{"frame": 430, "expect": "ld: autopilot 1"}
+{"frame": 600, "caption": "The lander tips and thrusts towards the pad"}
+{"frame": 600, "checkpoint": "autopilot", "screen_hash": "a54de7b4cde07ada74b7557b3e21af18"}
+{"frame": 850, "caption": "Coming down, the altitude falling"}
+{"frame": 850, "checkpoint": "descending", "screen_hash": "1039fe53cedee9dbe082de554048df64"}

@@ -1,0 +1,10 @@
+# walkthrough script: ./zx walkthrough orbit_docking --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "od: state TITLE"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "77ba183a64dc2b2827825339b76a6827"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts station 1"}
+{"frame": 300, "expect": "od: start level 1"}
+{"frame": 380, "checkpoint": "station1", "screen_hash": "40ae145a7ff9b541c5590c13c47c41c3"}
+{"frame": 400, "action": "press", "keys": "B", "caption": "B turns on the autopilot, which flies the approach"}
+{"frame": 430, "expect": "od: autoplay 1"}
+{"frame": 850, "caption": "Closing in on the docking port"}
+{"frame": 850, "checkpoint": "approach", "screen_hash": "a328c7900365c5924aa874fd93462eff"}

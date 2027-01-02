@@ -1,0 +1,10 @@
+# walkthrough script: ./zx walkthrough marble_tilt --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title, with level 1's board behind it", "expect": "mt: state TITLE"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "810b5755858d77dc1b5efb97bc79cb54"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1, First Roll"}
+{"frame": 300, "expect": "mt: start level 1 FIRST ROLL"}
+{"frame": 380, "checkpoint": "level1", "screen_hash": "7da141e4e00cbfcfd0a06b0117424ff5"}
+{"frame": 400, "action": "press", "keys": "B", "caption": "B turns on the autopilot, which tilts the board"}
+{"frame": 430, "expect": "mt: autoplay 1"}
+{"frame": 850, "caption": "The marble is well on its way"}
+{"frame": 850, "checkpoint": "rolling", "screen_hash": "85f845b2beea9b0006fcb95c6f7ea933"}

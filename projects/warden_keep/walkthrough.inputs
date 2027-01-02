@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough warden_keep --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title screen", "expect": "wk: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "151ea8f9fd574faf24cec7f3b6bcb8ae"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts the first room"}
+{"frame": 300, "expect": "wk: state PLAYING"}
+{"frame": 330, "checkpoint": "room1", "screen_hash": "85e09c7a33f5fa382cba1c8b2e45f806"}
+{"frame": 350, "action": "press", "keys": "P", "caption": "P steps right"}
+{"frame": 380, "action": "press", "keys": "P"}
+{"frame": 400, "expect": "wk: player 5 6"}
+{"frame": 410, "action": "press", "keys": "Q", "caption": "Q steps up and pushes a block"}
+{"frame": 440, "expect": "wk: push"}
+{"frame": 440, "action": "press", "keys": "O"}
+{"frame": 470, "action": "press", "keys": "A"}
+{"frame": 500, "expect": "wk: player 4 6 facing=2"}
+{"frame": 500, "checkpoint": "pushed", "screen_hash": "008caa267a4c4c206933e8e57b50ee9b"}

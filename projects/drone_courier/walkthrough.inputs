@@ -1,0 +1,13 @@
+# walkthrough script: ./zx walkthrough drone_courier --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title, with the autopilot flying behind it", "expect": "dc: ready"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "9a85287d50208144f6472f601f5900cf"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts day 1"}
+{"frame": 300, "expect": "dc: start day=1"}
+{"frame": 380, "checkpoint": "day1", "screen_hash": "5c174a6aba00b0c9573a80001a988358"}
+{"frame": 400, "action": "hold", "keys": "SPACE", "caption": "Hold SPACE to climb"}
+{"frame": 460, "action": "release"}
+{"frame": 470, "checkpoint": "climbed", "screen_hash": "740f84c8bdcb88b68d1b52ae16caa2b9"}
+{"frame": 500, "action": "press", "keys": "B", "caption": "B hands the drone to the autopilot"}
+{"frame": 520, "expect": "dc: state=FLY"}
+{"frame": 850, "caption": "The autopilot flies towards the delivery"}
+{"frame": 850, "checkpoint": "auto", "screen_hash": "cc062e31df56a2e49eeb9b6e5ec0c072"}

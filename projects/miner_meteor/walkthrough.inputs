@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough miner_meteor --record fills the screen_hash of every checkpoint
+{"frame": 220, "caption": "The title: collect the keys, then reach the exit", "expect": "miner: title"}
+{"frame": 220, "checkpoint": "title", "screen_hash": "943b38ba717d4b4f1acfc27114b2a1b8"}
+{"frame": 250, "action": "press", "keys": "SPACE", "caption": "SPACE starts in the First Shaft"}
+{"frame": 300, "expect": "miner: state=playing level=1 lives=3"}
+{"frame": 380, "checkpoint": "shaft", "screen_hash": "2290a801db851a477aa7748f8a2ee774"}
+{"frame": 400, "action": "hold", "keys": "P", "caption": "Hold P to walk right"}
+{"frame": 500, "action": "press", "keys": "Q", "caption": "Q jumps"}
+{"frame": 520, "checkpoint": "jumping", "screen_hash": "e77a093c1853cd6e11aa1235e14598b9"}
+{"frame": 560, "action": "release"}
+{"frame": 750, "caption": "The miner stands at the right-hand wall while the air runs down"}
+{"frame": 750, "checkpoint": "right-side", "screen_hash": "631b460dc13dc9337e88ecc15f09f19d"}

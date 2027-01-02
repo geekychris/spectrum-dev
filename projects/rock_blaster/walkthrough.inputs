@@ -1,0 +1,15 @@
+# walkthrough script: ./zx walkthrough rock_blaster --record fills the screen_hash of every checkpoint
+{"frame": 340, "caption": "The title: high scores and controls", "expect": "rb: ready"}
+{"frame": 340, "checkpoint": "title", "screen_hash": "2f61e915550b8e3bdb1d0ee872958a62"}
+{"frame": 360, "action": "press", "keys": "SPACE", "caption": "SPACE starts level 1"}
+{"frame": 440, "expect": "rb: state=playing"}
+{"frame": 470, "checkpoint": "level1", "screen_hash": "b8ceade10334ce3cf91e0f7826aab8a6"}
+{"frame": 480, "action": "hold", "keys": "P", "caption": "Hold P to rotate, SPACE fires, Q thrusts"}
+{"frame": 510, "action": "release"}
+{"frame": 520, "action": "press", "keys": "SPACE"}
+{"frame": 550, "action": "hold", "keys": "Q"}
+{"frame": 600, "action": "release"}
+{"frame": 610, "action": "press", "keys": "SPACE"}
+{"frame": 650, "checkpoint": "flying", "screen_hash": "4ad67353f3a711af453c1cc74b90e610"}
+{"frame": 900, "caption": "The ship drifts on among the rocks"}
+{"frame": 900, "checkpoint": "drifting", "screen_hash": "5595d0b7afbe56959a44e53f39664c89"}

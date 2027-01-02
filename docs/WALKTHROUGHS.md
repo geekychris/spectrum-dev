@@ -16,12 +16,10 @@ overlay, then hands over); `POST /api/walkthrough/{game}/play`; MCP `walkthrough
 
 ## Status
 
-Done and verified (real emulator): **asm48** (`WALKTHROUGH.md`, script, hashes, screenshots, GIF, replay test
-pass twice and are identical) and the UI button (Playwright test with a throwaway game).
-
-**Scope: one recorded walkthrough (asm48).** Per-game walkthroughs for the other arcade games are tracked in RETROKIT-28.
-Doing one is mechanical: `./zx build g && ./zx walkthrough g --scaffold`, edit the captions/inputs,
-`./zx walkthrough g --record`, commit. No hashes or inputs are invented.
+Every arcade game has a recorded walkthrough, and pr-check builds and replays each one. The projects without one, and why, are listed in [../WALKTHROUGH.md](../WALKTHROUGH.md). To add one:
+`./zx build g && ./zx walkthrough g --scaffold`, edit the captions/inputs, `./zx walkthrough g --record`, commit.
+No hashes are typed by hand. The hashes depend on the pinned z88dk, sjasmplus and ZEsarUX: after a toolchain bump,
+re-record.
 
 Batch helpers: `./zx walkthrough --all --scaffold` writes skeletons for every arcade game (never overwrites; they
 have no hashes, so commit them only after `--record`), `--all --record` runs one subprocess per arcade game and `--all --check` one per game that has a

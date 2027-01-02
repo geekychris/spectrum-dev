@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough canyon_rail --record fills the screen_hash of every checkpoint
+{"frame": 180, "caption": "The title over the canyon", "expect": "canyon: title"}
+{"frame": 180, "checkpoint": "title", "screen_hash": "77517e1b03cbd7b104f51abaa38097c6"}
+{"frame": 200, "action": "press", "keys": "SPACE", "caption": "SPACE starts the ride at stage 1"}
+{"frame": 250, "expect": "canyon: start stage 1"}
+{"frame": 300, "checkpoint": "ride", "screen_hash": "173ad03f120482e42a41a25b47933bac"}
+{"frame": 350, "action": "press", "keys": "B", "caption": "B turns on the autopilot"}
+{"frame": 380, "expect": "canyon: autoplay 1"}
+{"frame": 600, "caption": "The autopilot shoots down bolts and scores", "expect": "score=225"}
+{"frame": 600, "checkpoint": "shooting", "screen_hash": "c564f0c3d9db6a38bfc2bc6d60a7116d"}
+{"frame": 850, "caption": "Further down the canyon, with a higher multiplier", "expect": "canyon: ev KILL"}
+{"frame": 850, "checkpoint": "further", "screen_hash": "6a6fa3430e26b17cb380a25286be74ec"}
