@@ -51,8 +51,13 @@ def devbench():
     port = s.getsockname()[1]
     s.close()
     env = {**os.environ, "PYTHONPATH": str(ROOT / "tools" / "zxdev" / "src")}
-    proc = subprocess.Popen([sys.executable, "-c", f"from zxdev.devbench import main; main(port={port})"],
-                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # The server exits when its stdin closes: some sandboxes refuse signals (EPERM), even to our own child.
+    code = ("import os, sys, threading\n"
+            "from zxdev.devbench import main\n"
+            "threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()\n"
+            f"main(port={port})\n")
+    proc = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, env=env, stdin=subprocess.PIPE,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"
     for _ in range(100):
         try:
@@ -61,7 +66,7 @@ def devbench():
         except OSError:
             time.sleep(0.2)
     else:
-        proc.kill()
+        proc.stdin.close()
         pytest.skip("DevBench did not start")
     yield url
     # stop the sessions we started, then the server
@@ -72,5 +77,5 @@ def devbench():
             urllib.request.urlopen(req, timeout=10)
     except OSError:
         pass
-    proc.terminate()
+    proc.stdin.close()
     proc.wait(10)
