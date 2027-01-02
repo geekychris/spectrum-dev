@@ -9,6 +9,6 @@
 {"frame": 200, "caption": "In the cockpit: O and P bank, A climbs, Q dives, SPACE fires", "expect": "ap: take off mission=1"}
 {"frame": 210, "action": "hold", "keys": "P", "caption": "P banks right: the horizon rolls"}
 {"frame": 250, "action": "release"}
-{"frame": 260, "checkpoint": "banked", "screen_hash": "1fbb4745a11a61ccc8e8b495ab7d4277"}
+{"frame": 260, "checkpoint": "banked", "screen_hash": "7bf804a4ebcebb7cddc6cd53433b6817"}
 {"frame": 270, "action": "press", "keys": "B", "caption": "B: the autopilot flies the patrol", "expect": "ap: autopilot=1"}
-{"frame": 500, "checkpoint": "patrol", "screen_hash": "16c38a4ce2b2b1f7e06dfb018a1290ab"}
+{"frame": 500, "checkpoint": "patrol", "screen_hash": "49dd4778f45edeab2f8bf1102059ea5d"}
