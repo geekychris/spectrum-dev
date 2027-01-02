@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from zxdev import arcade, cli
@@ -101,3 +102,13 @@ def test_update_docs_option_does_not_build(monkeypatch, capsys):
     assert cli.main(["arcade", "--update-docs"]) == 0
     assert calls == ["docs"]
     assert "up to date" in capsys.readouterr().out
+
+
+def test_update_docs_reports_a_missing_picture(tmp_path):
+    proj = tmp_path / "projects" / "demo"
+    put(proj / "Makefile", b"NAME := demo\n")
+    put(proj / "arcade.json", json.dumps({"title": "Demo", "description": "A demo.", "controls": "SPACE",
+                                          "picture": "nope.png", "ready": "demo: ready"}).encode())
+
+    with pytest.raises(arcade.ArcadeError, match="demo: no picture .*nope.png"):
+        arcade.update_docs(tmp_path, log=lambda *a: None)

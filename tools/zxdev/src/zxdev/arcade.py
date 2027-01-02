@@ -445,6 +445,8 @@ def update_docs(root: Path | None = None, log=print) -> list[Path]:
     docs_pics.mkdir(parents=True, exist_ok=True)
     written = []
     for g in gs:
+        if not Path(g["picture"]).is_file():
+            raise ArcadeError(f"{g['project']}: no picture {g['picture']}")
         shown = picture(Path(g["picture"]))[1].resize((PIC_W * 2, PIC_H * 2), Image.NEAREST)
         out = docs_pics / f"{g['short']}.png"
         if not _same_pixels(out, shown):
