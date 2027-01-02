@@ -272,7 +272,10 @@ A game joins by having a `projects/<p>/arcade.json` (title, description,
 controls, picture, the log line its title prints); the menu, the list in
 [docs/arcade.md](docs/arcade.md), DevBench's page (<http://127.0.0.1:3580/arcade>,
 a Play button per game) and the MCP tools (`arcade_games`, `arcade_play(game)`)
-all come from those files. How the card, the menu, loading and returning
+all come from those files. A build changes no tracked file: after adding a game
+or changing its `arcade.json` or screenshot, `./zx arcade --update-docs` rewrites
+[docs/arcade.md](docs/arcade.md) and its pictures, to commit. How the card, the
+menu, loading and returning
 work: [projects/arcade/README.md](projects/arcade/README.md).
 
 ## Play the games in a browser (DevBench arcade)

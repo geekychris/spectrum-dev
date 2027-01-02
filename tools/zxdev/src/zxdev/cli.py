@@ -3,6 +3,7 @@
   zxdev run <program> [--machine M] [--zoom Z]       window session (free-running)
   zxdev serve [program] [--window] [--mode paused|running]   session process
   zxdev arcade [--no-build] [--image-only] [--list]         the game menu on an SD image
+  zxdev arcade --update-docs                                rewrite the committed docs/arcade.md + pictures
   zxdev test <program> [--frames N] [--machine M]    headless: pass on ZX:DONE, fail on ZX:FAIL
   zxdev log <program> [--frames N] [--press KEY@FRAME ...]
   zxdev shot <program> -o out.png [--until TEXT] [--frames N] [--press KEY@FRAME] [--no-border]
@@ -269,6 +270,10 @@ def cmd_arcade(a) -> int:
             for g in arcade.games():
                 print(f"{g['project']:<16} {g['machine']:<5} {g['title']:<20} {g['controls']}")
             return 0
+        if a.update_docs:
+            if not arcade.update_docs(log=print):
+                print("arcade: the docs are up to date")
+            return 0
         print("arcade: building the games, the menu and the SD image")
         m = arcade.build(do_build=not a.no_build, log=print)
     except arcade.ArcadeError as ex:
@@ -365,6 +370,8 @@ def main(argv=None) -> int:
     p.add_argument("--no-build", action="store_true", help="use what is built")
     p.add_argument("--image-only", action="store_true", help="make the image, don't open a window")
     p.add_argument("--list", action="store_true", help="list the registered games")
+    p.add_argument("--update-docs", action="store_true",
+                   help="only rewrite the committed docs/arcade.md + docs/images/arcade")
     p.add_argument("--zoom", type=int)
 
     p = sub.add_parser("walkthrough", help="play, check, record or scaffold a game's captioned input script")

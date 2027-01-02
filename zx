@@ -17,6 +17,7 @@
 #   ./zx symbols <project> [regex]
 #   ./zx devbench [--port 3580] [--open]                    web UI + REST + MCP over HTTP
 #   ./zx arcade [--no-build] [--image-only] [--list]   every game + a menu on an SD image, in a window
+#   ./zx arcade --update-docs    rewrite the committed docs/arcade.md + docs/images/arcade
 #   ./zx release [--no-build]   per-game zips + manifest.json for a GitHub release (dist/release/),
 #                               after the arcade test --all (every game started from the menu)
 #   ./zx clean <project>
@@ -109,6 +110,21 @@ case "$cmd" in
            else
              ok "sessions stop their own PID only"
            fi
+           step "a normal arcade build leaves tracked files alone"
+           if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+             # status + the diff's hash: also catches a further change to an already modified file
+             tree_state() { git -C "$ROOT" status --porcelain; git -C "$ROOT" diff HEAD | git hash-object --stdin; }
+             before="$(tree_state)"
+             if ! "$ZXDEV" arcade --no-build --image-only >"$ROOT/build/selftest-arcade-tree.log" 2>&1; then
+               tail -20 "$ROOT/build/selftest-arcade-tree.log"; warn "arcade build failed (build/selftest-arcade-tree.log)"; fails=$((fails+1))
+             elif [ "$(tree_state)" != "$before" ]; then
+               git -C "$ROOT" status --short; warn "the arcade build modified tracked files"; fails=$((fails+1))
+             else
+               ok "working tree unchanged by the arcade build"
+             fi
+           else
+             warn "SKIP (not a git checkout)"
+           fi
            step "sdk tools (mod2ay, nextpic, aystream, zxrle, fatimg, nextbasic)"
            if "$PY" "$ROOT/sdk/tools/test_tools.py" >"$ROOT/build/selftest-sdktools.log" 2>&1; then
              ok "sdk tools ($(grep -c '  PASS' "$ROOT/build/selftest-sdktools.log") checks)"
@@ -152,6 +168,6 @@ case "$cmd" in
            [ -z "$wips" ] || warn "not built or tested, work in progress (projects/*/WIP):$wips"
            [ "$fails" -eq 0 ] && ok "all pass${wips:+ (except the WIP projects:$wips)}" || die "$fails check(s) failed${wips:+ (WIP, skipped:$wips)}" ;;
   zxdev)   need_zxdev; exec "$ZXDEV" "$@" ;;
-  help|-h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|-h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)       die "unknown command '$cmd' (./zx help)" ;;
 esac
