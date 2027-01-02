@@ -10,7 +10,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from zxdev import arcade
+from PIL import Image
+
+from zxdev import arcade, cli
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -63,3 +65,39 @@ def test_normal_build_leaves_tracked_files_alone(tmp_path, monkeypatch):
     built = json.loads((out_dir / "games.json").read_text())["games"]
     assert [g["project"] for g in built] == [g["project"] for g in gs]
     assert all(Path(g["image_picture"]).is_file() for g in built)
+
+
+def test_update_docs_writes_the_list_and_pictures_once(tmp_path):
+    proj = tmp_path / "projects" / "demo"
+    put(proj / "Makefile", b"NAME := demo\nTARGET := zxn\n")
+    put(proj / "arcade.json", json.dumps({"title": "Demo", "description": "A demo.", "controls": "SPACE",
+                                          "picture": "shot.png", "ready": "demo: ready"}).encode())
+    Image.new("RGB", (352, 304), (255, 0, 0)).save(proj / "shot.png")
+    pic = tmp_path / "docs" / "images" / "arcade" / "demo.png"
+    page = tmp_path / "docs" / "arcade.md"
+
+    assert arcade.update_docs(tmp_path, log=lambda *a: None) == [pic, page]
+    with Image.open(pic) as img:
+        assert img.size == (320, 240)
+        assert img.convert("RGB").getpixel((0, 0)) == (255, 0, 0)
+    assert "**[Demo]" in page.read_text()
+
+    # the same pixels encoded differently (another Pillow) are left as they are
+    with Image.open(pic) as img:
+        same = img.convert("RGB")
+    same.save(pic, compress_level=0)
+    encoded = pic.read_bytes()
+    assert arcade.update_docs(tmp_path, log=lambda *a: None) == []
+    assert pic.read_bytes() == encoded
+
+    Image.new("RGB", (352, 304), (0, 0, 255)).save(proj / "shot.png")
+    assert arcade.update_docs(tmp_path, log=lambda *a: None) == [pic]
+
+
+def test_update_docs_option_does_not_build(monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(arcade, "update_docs", lambda **kw: calls.append("docs") or [])
+    monkeypatch.setattr(arcade, "build", lambda **kw: calls.append("build"))
+    assert cli.main(["arcade", "--update-docs"]) == 0
+    assert calls == ["docs"]
+    assert "up to date" in capsys.readouterr().out

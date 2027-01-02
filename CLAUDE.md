@@ -28,6 +28,7 @@ we can script deterministically.
 
 Arcade: a game joins with `projects/<p>/arcade.json` (title, description ~100 chars,
 controls, picture, ready = its title's log line); see projects/arcade/README.md.
+A build writes no tracked file: `./zx arcade --update-docs` rewrites docs/arcade.md + docs/images/arcade.
 
 `--press` frames and `--frames` count from the load; a 48K `.tap` takes
 ~140 frames to load and start, a `.nex`/`.sna` starts at once.

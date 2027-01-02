@@ -81,7 +81,9 @@ sort, last game: 130 bytes; a 66-byte file from before the 64-game menu, with
 
 Put an `arcade.json` in its project; `./zx arcade` picks it up, and the
 menu, the DevBench page, the MCP tools and [docs/arcade.md](../../docs/arcade.md)
-follow from it:
+follow from it. A build changes no tracked file, so for the committed list and
+its pictures (`docs/arcade.md`, `docs/images/arcade/`) run
+`./zx arcade --update-docs` and commit what it writes:
 
 ```json
 {
