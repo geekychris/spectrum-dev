@@ -5,8 +5,8 @@
  * ground window around and ahead of the bike (each cell shaded by its
  * slope), the track ribbon with its kerbs, the gates' pylons and banners,
  * the bikes' shadows, the far ridges; polygons sorted far to near by the
- * original's depth keys and filled on Layer 2. The bikes are hardware
- * sprites (view_sprites).
+ * original's depth keys and filled on Layer 2. The bikes are flat
+ * polygons.
  *
  * port: the picture is drawn at half height (256 x 96) and shown line
  * doubled by the copper; the ground's heights and the track's
@@ -25,6 +25,7 @@
    and 3/4 down; the border round it holds the HUD */
 #define VIEW_W   256
 #define VIEW_H   96                     /* rows drawn: the 192 shown, line doubled */
+#define VIEW_PAGE 40                    /* the 8K page for view.c's work arrays, at 0x4000 */
 
 /* the pens (the original's palette slots) */
 #define PEN_BLACK  0
@@ -61,16 +62,14 @@ typedef void (*ViewFill)(const int16_t *xy, uint8_t n, uint8_t pen);
 void view_draw(ViewFill fill);
 int16_t view_horizon(void);             /* the horizon's row (0..VIEW_H) */
 
-/* the bikes as sprites: where each is on the full-height screen, its
-   heading relative to the camera, its size, and the row below which a
-   crest in front hides it */
+/* the bikes: where each is on the full-height screen, its heading relative
+   to the camera and its size (port: drawn as polygons with the scene) */
 typedef struct {
     uint8_t on;
     int16_t x, y;                       /* screen position of its origin (full height) */
     uint16_t scale;                     /* fov / depth, 8.8 */
     int16_t yaw;                        /* relative to the camera (16-bit angle) */
     int16_t lean;
-    int16_t cut;                        /* rows from here down are hidden (full height) */
     uint8_t colour, flame;
 } ViewBike;
 extern ViewBike view_bikes[RR_RIVALS + 1];      /* [0] the player */

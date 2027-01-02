@@ -1,0 +1,12 @@
+# walkthrough script: ./zx walkthrough ridge_runner --record fills the screen_hash of every checkpoint
+{"frame": 0, "caption": "Ridge Runner: a hover-bike race down a winding valley (banked on the Spectrum Next)"}
+{"frame": 100, "caption": "The title: the autopilot races behind it", "expect": "rr: title"}
+{"frame": 100, "checkpoint": "title", "screen_hash": "91e6300ae7fc3f16235063d7d059666e"}
+{"frame": 110, "action": "press", "keys": "SPACE", "caption": "SPACE starts a race with three lives"}
+{"frame": 150, "caption": "3, 2, 1", "expect": "rr: start lives=3"}
+{"frame": 150, "checkpoint": "countdown", "screen_hash": "2a6fec815dd405ae692936115fad4689"}
+{"frame": 330, "action": "hold", "keys": "Q", "caption": "Q: throttle. O and P steer", "expect": "rr: go"}
+{"frame": 430, "action": "release"}
+{"frame": 440, "action": "press", "keys": "B", "caption": "B: the autopilot takes over, through the gates"}
+{"frame": 700, "caption": "Each gate made scores 100 and adds time", "expect": "rr: gate n=2 "}
+{"frame": 720, "checkpoint": "racing", "screen_hash": "245323773e32d340979fea1e8da7419e"}

@@ -82,64 +82,64 @@ enum { PH_OUT, PH_HOME, PH_DONE, PH_FAILED };
 enum { APE_NONE, APE_FIRE, APE_HIT, APE_KILL, APE_GKILL, APE_HURT, APE_JAM, APE_UNJAM, APE_STALL, APE_FLAK,
        APE_WAYPOINT, APE_OBJECTIVE, APE_HOMEWARD, APE_DONE, APE_FAILED, APE_DOWN, APE_CRASH, APE_LANDED,
        APE_REARMED, APE_ARRIVE, APE_BOMBS, APE_ALLY_LOST, APE_EDGE, APE_COUNT };
-typedef struct { int type, a, b; fix x, y, z; } APEvent;
+typedef struct { int32_t type, a, b; fix x, y, z; } APEvent;
 #define AP_MAX_EVENTS 32
 
 typedef struct {
-    int type, side, state, hp, maxhp;
+    int32_t type, side, state, hp, maxhp;
     fix x, y, z, v;                     /* position; airspeed, units a tick */
-    int yaw, pitch, roll;
-    int throttle, stalled, on_ground, ground_t;
-    int heat, jam, ammo, gun_cd, gun_side, burst, rest;
-    int ai, ai_t, target, wp, held, objective, home;   /* home: reached its route's end */
-    int rear_cd;                        /* the bomber's rear gunner */
+    int32_t yaw, pitch, roll;
+    int32_t throttle, stalled, on_ground, ground_t;
+    int32_t heat, jam, ammo, gun_cd, gun_side, burst, rest;
+    int32_t ai, ai_t, target, wp, held, objective, home;   /* home: reached its route's end */
+    int32_t rear_cd;                        /* the bomber's rear gunner */
     fix tx, tz;                         /* where it patrols, or runs to */
-    int talt;
-    int hit_t;                          /* ticks since it was last hit */
+    int32_t talt;
+    int32_t hit_t;                          /* ticks since it was last hit */
     unsigned in;                        /* the controls it flew with this tick */
 } Plane;
 
 typedef struct {
-    int alive, owner, life;
+    int32_t alive, owner, life;
     fix x, y, z, dx, dy, dz;
 } Bullet;
 
 typedef struct {
-    int alive, t, fuse;                 /* a shell in flight (fuse ticks), then the burst's puff */
+    int32_t alive, t, fuse;                 /* a shell in flight (fuse ticks), then the burst's puff */
     fix x, y, z;
 } Flak;
 
 typedef struct {
-    int type, alive, hp, objective;
+    int32_t type, alive, hp, objective;
     fix x, y, z;                        /* y: a balloon's height */
-    int yaw, cd;                        /* cd: an AA gun's reload */
-    int line;                           /* 0 still, 1 the railway, 2 the road */
+    int32_t yaw, cd;                        /* cd: an AA gun's reload */
+    int32_t line;                           /* 0 still, 1 the railway, 2 the road */
     fix s, ds;                          /* the train and lorries: along their line */
 } Ground;
 
-typedef struct { fix x, z; int alt; } Waypoint;
+typedef struct { fix x, z; int32_t alt; } Waypoint;
 
 typedef struct {
     uint32_t seed, rng;
-    int mission, phase, end_t, over, won, lives;
+    int32_t mission, phase, end_t, over, won, lives;
     Plane p[AP_MAX_PLANES];
-    int np;
+    int32_t np;
     Bullet b[AP_MAX_BULLETS];
     Flak fk[AP_MAX_FLAK];
     Ground gr[AP_MAX_GROUND];
-    int ngr;
+    int32_t ngr;
     Waypoint wp[AP_MAX_WP];
-    int nwp, wp_next;                   /* the player's patrol line */
+    int32_t nwp, wp_next;                   /* the player's patrol line */
     Waypoint route[AP_MAX_WP];          /* the escorted or the bombers' route */
-    int nroute, loiter;
-    int need, done;                     /* objectives: how many must go, how many have */
-    int lost, lost_max;                 /* escorts lost / bombers through: the mission fails at lost_max */
-    int wave_t, wave_n;                 /* reinforcements: when, how many left */
+    int32_t nroute, loiter;
+    int32_t need, done;                     /* objectives: how many must go, how many have */
+    int32_t lost, lost_max;                 /* escorts lost / bombers through: the mission fails at lost_max */
+    int32_t wave_t, wave_n;                 /* reinforcements: when, how many left */
     int32_t score, tick, mtick;
-    int kills, gkills, shots, hits, missions_flown, landed;
-    int bot_mode, bot_t;                /* the autopilot's memory: an attack run, the climb away */
+    int32_t kills, gkills, shots, hits, missions_flown, landed;
+    int32_t bot_mode, bot_t;                /* the autopilot's memory: an attack run, the climb away */
     APEvent ev[AP_MAX_EVENTS];
-    int nev;
+    int32_t nev;
 } APGame;
 
 typedef struct {
@@ -159,31 +159,31 @@ typedef struct { int16_t x, z, r, h; } Hill;
 extern const Hill ap_hills[AP_HILLS];
 
 uint32_t ap_rand(APGame *g);
-void ap_new_game(APGame *g, uint32_t seed, int mission);
-void ap_load_mission(APGame *g, int mission);
+void ap_new_game(APGame *g, uint32_t seed, int32_t mission);
+void ap_load_mission(APGame *g, int32_t mission);
 void ap_tick(APGame *g, unsigned in);
-int  ap_next(APGame *g);                /* after a mission ends: the next (or again); 0: the campaign is over */
-int  ap_pop_event(APGame *g, APEvent *e);
+int32_t  ap_next(APGame *g);                /* after a mission ends: the next (or again); 0: the campaign is over */
+int32_t  ap_pop_event(APGame *g, APEvent *e);
 unsigned ap_bot(APGame *g);             /* the autopilot's controls for the player */
 uint32_t ap_state_hash(const APGame *g);
-int  ap_add_plane(APGame *g, int type, int side, fix x, fix y, fix z, int yaw);
-int  ap_add_ground(APGame *g, int type, fix x, fix y, fix z, int yaw, int objective);
+int32_t  ap_add_plane(APGame *g, int32_t type, int32_t side, fix x, fix y, fix z, int32_t yaw);
+int32_t  ap_add_ground(APGame *g, int32_t type, fix x, fix y, fix z, int32_t yaw, int32_t objective);
 void ap_fly(APGame *g, Plane *p, unsigned in);
-unsigned ap_steer(const APGame *g, const Plane *p, fix tx, fix ty, fix tz, int hard);
-int  ap_angle_to(fix dx, fix dz);
+unsigned ap_steer(const APGame *g, const Plane *p, fix tx, fix ty, fix tz, int32_t hard);
+int32_t  ap_angle_to(fix dx, fix dz);
 fix  ap_ground_y(fix x, fix z);         /* the ground's height */
-int  ap_on_runway(fix x, fix z);
+int32_t  ap_on_runway(fix x, fix z);
 int32_t ap_river_z(int32_t x);          /* the Sellen's middle, whole units */
 int32_t ap_trench_z(int32_t x);         /* the front line's trenches */
 int32_t ap_rail_z(int32_t x);           /* the railway */
 void ap_road_pos(fix s, fix *x, fix *z);   /* the road from the depot to the front, s 0..AP_ROAD_LEN */
 #define AP_ROAD_LEN FX(2300)
-int  ap_enemies_left(const APGame *g);  /* hostile aeroplanes flying */
-int  ap_rank(int32_t score);
+int32_t  ap_enemies_left(const APGame *g);  /* hostile aeroplanes flying */
+int32_t  ap_rank(int32_t score);
 void ap_objective_text(const APGame *g, char *buf);   /* 40 bytes */
-int  ap_objective_pos(const APGame *g, fix *x, fix *z);   /* where to go next; 0 none */
+int32_t  ap_objective_pos(const APGame *g, fix *x, fix *z);   /* where to go next; 0 none */
 
 /* tests (tests/test_cases.c) */
-int run_tests(void (*check)(int cond, const char *name));
+int32_t run_tests(void (*check)(int32_t cond, const char *name));
 
 #endif

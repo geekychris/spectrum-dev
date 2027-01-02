@@ -1,0 +1,14 @@
+# walkthrough script: ./zx walkthrough ace_pilot2 --record fills the screen_hash of every checkpoint
+{"frame": 0, "caption": "Ace Pilot 2: a biplane war over the river Sellen (banked on the Spectrum Next)"}
+{"frame": 80, "caption": "The title: the autopilot flies behind it", "expect": "ap: title"}
+{"frame": 80, "checkpoint": "title", "screen_hash": "6bfe73e566dd4d0ecd6c9b5f3b2cd57d"}
+{"frame": 90, "action": "press", "keys": "SPACE", "caption": "SPACE: the campaign, three lives"}
+{"frame": 150, "caption": "Mission 1, the briefing", "expect": "ap: brief mission=1 lives=3"}
+{"frame": 150, "checkpoint": "briefing", "screen_hash": "745bc665c68f446d111e25f19d0dd334"}
+{"frame": 160, "action": "press", "keys": "SPACE", "caption": "SPACE takes off"}
+{"frame": 200, "caption": "In the cockpit: O and P bank, A climbs, Q dives, SPACE fires", "expect": "ap: take off mission=1"}
+{"frame": 210, "action": "hold", "keys": "P", "caption": "P banks right: the horizon rolls"}
+{"frame": 250, "action": "release"}
+{"frame": 260, "checkpoint": "banked", "screen_hash": "7bf804a4ebcebb7cddc6cd53433b6817"}
+{"frame": 270, "action": "press", "keys": "B", "caption": "B: the autopilot flies the patrol", "expect": "ap: autopilot=1"}
+{"frame": 500, "checkpoint": "patrol", "screen_hash": "49dd4778f45edeab2f8bf1102059ea5d"}

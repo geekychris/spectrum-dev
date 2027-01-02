@@ -245,7 +245,8 @@ def test_every_test_file_is_run_or_listed(tmp_path):
             if not any(part.startswith("build") for part in rel.parts):
                 found.add(rel.as_posix())
     assert set(listed) == found - gate
-    assert listed["projects/ace_pilot2/test.py"].startswith("work in progress: ")
+    wip = {t for t in listed if t.startswith("projects/") and (ROOT / t).with_name("WIP").exists()}
+    assert {t for t, why in listed.items() if why.startswith("work in progress: ")} == wip
     assert f"not run: {len(listed)} test files" in r.stdout
 
 

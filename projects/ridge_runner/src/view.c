@@ -1,17 +1,19 @@
 /*
  * view.c - Ridge Runner's scene: the original's render.c (camera, ground,
  * track, gates, shadows, far ridges, painter's order) as polygons for
- * the Next's Layer 2, and the bikes as sprites. See view.h.
+ * the Next's Layer 2, the bikes among them. See view.h.
  *
  * Integer arithmetic only, the same on the host (tools/view_host.c draws
  * it into a picture the test compares with the Next's) and on the Z80.
  */
 #include <string.h>
 #include "view.h"
+#include "fixmath.h"
+#include "persp.h"
 
 #define CELL     80
 #define SEG      80                     /* the track ribbon's pieces along the course */
-#define WIN      4                      /* ground cells each side (the original's 68k value) */
+#define WIN      3                      /* ground cells each side (port: the original's 68k value is 4) */
 #define NV       (2 * WIN + 2)          /* grid points a side */
 #define U        16                     /* camera space is in sixteenths of a unit */
 #define NEAR     (12 * U)
@@ -45,42 +47,71 @@ typedef struct { int16_t x, y, z; } V3;
 
 static int32_t camx, camy, camz;        /* whole units */
 static int16_t qx, qy, qz;              /* sixteenths past them */
-static int16_t CY, SY, CP, SP;          /* cos / sin >> 4 (4096 = 1) */
+static int16_t CY, SY, CP, SP;          /* cos / sin, Q14 */
 static int16_t horizon;                 /* full-height row */
 
 static void xform(int32_t wx, int32_t wy, int32_t wz, V3 *o)
 {
     int16_t dx = (int16_t)((wx - camx) * U - qx), dy = (int16_t)((wy - camy) * U - qy),
             dz = (int16_t)((wz - camz) * U - qz);
-    int16_t rx = (int16_t)(((int32_t)dx * CY - (int32_t)dz * SY) >> 12);
-    int16_t rz = (int16_t)(((int32_t)dx * SY + (int32_t)dz * CY) >> 12);
+    int16_t rx = (int16_t)(mulq14(dx, CY) - mulq14(dz, SY));
+    int16_t rz = (int16_t)(mulq14(dx, SY) + mulq14(dz, CY));
     o->x = rx;
-    o->y = (int16_t)(((int32_t)dy * CP + (int32_t)rz * SP) >> 12);
-    o->z = (int16_t)(((int32_t)rz * CP - (int32_t)dy * SP) >> 12);
+    o->y = (int16_t)(mulq14(dy, CP) + mulq14(rz, SP));
+    o->z = (int16_t)(mulq14(rz, CP) - mulq14(dy, SP));
 }
 
-/* camera space -> screen (x full width, y half height) */
+/* camera space -> screen (x full width, y half height). port: one division a
+   point (the SDK's persp_scale), then MULs; FOVY / FOVX is Q14 below */
+#define FOVY_Q14 ((int16_t)(((int32_t)FOVY << 14) / FOVX))
+static int16_t screen_y;                /* the last point's y at full height */
+
 static void project(const V3 *p, int16_t *sx, int16_t *sy)
 {
-    int32_t k = ((int32_t)1 << 20) / p->z, x, y;            /* p->z >= NEAR */
-    x = CXS + (((int32_t)p->x * FOVX >> 8) * k >> 12);
-    y = CYS - (((int32_t)p->y * FOVY >> 8) * k >> 12);
-    if (x < -8000) x = -8000;
-    if (x > 8000) x = 8000;
-    if (y < -8000) y = -8000;
-    if (y > 8000) y = 8000;
-    *sx = (int16_t)x;
-    *sy = (int16_t)(y >> 1);
+    uint16_t k = persp_scale((uint16_t)p->z);               /* p->z >= NEAR */
+    *sx = persp_x1(p->x, 0, k, CXS);
+    screen_y = persp_y1(mulq14(p->y, FOVY_Q14), 0, k, CYS);
+    *sy = screen_y >> 1;
 }
 
 /* ---- the polygons ---- */
 #define MAXPOLY 170
 #define MAXXY   (MAXPOLY * 7)
 typedef struct { int16_t key; uint16_t at; uint8_t n, pen; } Poly;
-static Poly poly[MAXPOLY];
-static int16_t xy[MAXXY];
 static uint16_t npoly, nxy;
-static uint8_t order[MAXPOLY];
+#define HC 16                           /* the heights' cache, a side */
+#define TC 16                           /* the track's cross-sections held */
+
+/* port: the scene's work arrays (6.8K) are too big for the main memory: on
+   the Next they are in 8K page VIEW_PAGE, mapped at 0x4000 (the tilemap's
+   page, which nothing writes meanwhile) by whoever calls view_new_track,
+   view_build and view_draw. All are written before they are read. */
+typedef struct {
+    Poly poly_[MAXPOLY];
+    int16_t xy_[MAXXY];
+    uint8_t order_[MAXPOLY];
+    int16_t hc_i_[HC][HC], hc_j_[HC][HC], hc_h_[HC][HC];
+    int16_t tc_z_[TC], tc_x_[TC][5], tc_y_[TC][5];
+    V3 pt_[NV][NV];
+    int16_t hh_[NV][NV];
+    int16_t gs_[NV][NV][2];
+    uint8_t count_[256], start_[256];
+} ViewRam;
+typedef char view_ram_fits[sizeof(ViewRam) <= 8192 ? 1 : -1];
+#ifdef __Z80
+#define vr (*(ViewRam *)0x4000)
+#else
+static ViewRam vr;
+#endif
+#define poly  vr.poly_
+#define xy    vr.xy_
+#define order vr.order_
+#define hc_i  vr.hc_i_
+#define hc_j  vr.hc_j_
+#define hc_h  vr.hc_h_
+#define tc_z  vr.tc_z_
+#define tc_x  vr.tc_x_
+#define tc_y  vr.tc_y_
 
 /* a polygon in camera space: clipped at the near plane, projected, kept */
 static void add(const V3 *v, uint8_t n, int16_t key, uint8_t pen)
@@ -115,7 +146,14 @@ static void add(const V3 *v, uint8_t n, int16_t key, uint8_t pen)
 static void add_screen(const int16_t *s, uint8_t n, int16_t key, uint8_t pen)
 {
     Poly *p;
+    uint8_t i, out = 15;
     if (npoly >= MAXPOLY || nxy + 2 * n > MAXXY) return;
+    /* port: wholly off one side of the view: not worth filling */
+    for (i = 0; i < n; i++) {
+        int16_t x = s[2 * i], y = s[2 * i + 1];
+        out &= (x < 0 ? 1 : 0) | (x >= VIEW_W ? 2 : 0) | (y < 0 ? 4 : 0) | (y >= VIEW_H ? 8 : 0);
+    }
+    if (out) return;
     p = &poly[npoly++];
     p->key = key;
     p->at = nxy;
@@ -127,8 +165,6 @@ static void add_screen(const int16_t *s, uint8_t n, int16_t key, uint8_t pen)
 
 /* ---- the caches ---- */
 static const RRGame *G;
-#define HC 16
-static int16_t hc_i[HC][HC], hc_j[HC][HC], hc_h[HC][HC];
 
 static int16_t height_at(int16_t i, int16_t j)
 {
@@ -142,9 +178,7 @@ static int16_t height_at(int16_t i, int16_t j)
 }
 
 /* the track's cross-section at z = zi * SEG: kerb, edge, middle, edge, kerb */
-#define TC 16
 static const int16_t off[5] = { -RR_TRACK_HW - 8, -RR_TRACK_HW, 0, RR_TRACK_HW, RR_TRACK_HW + 8 };
-static int16_t tc_z[TC], tc_x[TC][5], tc_y[TC][5];
 
 static uint8_t section(int16_t zi)
 {
@@ -197,12 +231,13 @@ static void camera(const RRGame *g, int32_t yaw)
     int32_t x = g->x - fx * 150, z = g->z - fz * 150, y = g->y + ((int32_t)62 << 16);
     gy = rr_height(g, x >> 16, z >> 16) + 30;
     if ((y >> 16) < gy) y = gy << 16;
+    persp_fov(FOVX);
     camx = x >> 16; camy = y >> 16; camz = z >> 16;
     qx = (int16_t)((x >> 12) & 15); qy = (int16_t)((y >> 12) & 15); qz = (int16_t)((z >> 12) & 15);
-    CY = (int16_t)(a3_cos((uint16_t)yaw) >> 4);
-    SY = (int16_t)(a3_sin((uint16_t)yaw) >> 4);
-    CP = (int16_t)(a3_cos(PITCH) >> 4);
-    SP = (int16_t)(a3_sin(PITCH) >> 4);
+    CY = (int16_t)(a3_cos((uint16_t)yaw) >> 2);
+    SY = (int16_t)(a3_sin((uint16_t)yaw) >> 2);
+    CP = (int16_t)(a3_cos(PITCH) >> 2);
+    SP = (int16_t)(a3_sin(PITCH) >> 2);
     horizon = CYS - (int16_t)(((int32_t)FOVY * SP) / CP);
 }
 
@@ -236,8 +271,9 @@ static void sky(int32_t yaw)
 
 static void ground(const RRGame *g, int32_t yaw)
 {
-    static V3 pt[NV][NV];
-    static int16_t hh[NV][NV];
+#define pt vr.pt_
+#define hh vr.hh_
+#define gs vr.gs_
     int32_t fx = a3_sin((uint16_t)yaw), fz = a3_cos((uint16_t)yaw);
     int32_t ax = (g->x >> 16) + ((fx * (WIN * CELL - CELL)) >> 16), az = (g->z >> 16) + ((fz * (WIN * CELL - CELL)) >> 16);
     int16_t ci = (int16_t)floor_div(ax, CELL) - WIN, cj = (int16_t)floor_div(az, CELL) - WIN;
@@ -246,6 +282,8 @@ static void ground(const RRGame *g, int32_t yaw)
         for (i = 0; i < NV; i++) {
             hh[j][i] = height_at(ci + i, cj + j);
             xform((int32_t)(ci + i) * CELL, hh[j][i], (int32_t)(cj + j) * CELL, &pt[j][i]);
+            /* port: each point projected once, not once a cell round it */
+            if (pt[j][i].z >= NEAR) project(&pt[j][i], &gs[j][i][0], &gs[j][i][1]);
         }
     for (j = 0; j < NV - 1; j++)
         for (i = 0; i < NV - 1; i++) {
@@ -257,7 +295,17 @@ static void ground(const RRGame *g, int32_t yaw)
             pen = 2 + slope / 24;                /* lit from the left and ahead */
             if (pen < 0) pen = 0;
             if (pen > 5) pen = 5;
-            add(q, 4, (int16_t)(((q[0].z + q[1].z + q[2].z + q[3].z) >> 2) + 40 * U), (uint8_t)(PEN_GROUND + pen));
+            {
+                int16_t key = (int16_t)(((q[0].z + q[1].z + q[2].z + q[3].z) >> 2) + 40 * U);
+                if (q[0].z >= NEAR && q[1].z >= NEAR && q[2].z >= NEAR && q[3].z >= NEAR) {
+                    int16_t c[8];
+                    c[0] = gs[j][i][0];         c[1] = gs[j][i][1];
+                    c[2] = gs[j + 1][i][0];     c[3] = gs[j + 1][i][1];
+                    c[4] = gs[j + 1][i + 1][0]; c[5] = gs[j + 1][i + 1][1];
+                    c[6] = gs[j][i + 1][0];     c[7] = gs[j][i + 1][1];
+                    add_screen(c, 4, key, (uint8_t)(PEN_GROUND + pen));
+                } else add(q, 4, key, (uint8_t)(PEN_GROUND + pen));
+            }
         }
 }
 
@@ -266,19 +314,37 @@ static void track(const RRGame *g)
     int16_t z0 = (int16_t)(((g->z >> 16) / CELL - 2) * CELL), z1 = z0 + (WIN * 2 + 2) * CELL, z;
     if (z0 < -CELL) z0 = -CELL;
     if (z1 > RR_LEN + CELL) z1 = RR_LEN + CELL;
-    for (z = z0; z < z1; z += SEG) {
-        uint8_t a = section(z / SEG), b = section(z / SEG + 1), k, stripe = (uint8_t)((z / SEG) & 1);
-        V3 p0[5], p1[5];
-        for (k = 0; k < 5; k++) {
-            xform(tc_x[a][k], tc_y[a][k], z, &p0[k]);
-            xform(tc_x[b][k], tc_y[b][k], z + SEG, &p1[k]);
-        }
-        if (p1[2].z < NEAR) continue;
-        for (k = 0; k < 4; k++) {
-            V3 q[4];
-            uint8_t pen = (k == 0 || k == 3) ? (stripe ? PEN_KERB : PEN_WHITE) : PEN_TRACK + ((k + stripe) & 1);
-            q[0] = p0[k]; q[1] = p1[k]; q[2] = p1[k + 1]; q[3] = p0[k + 1];
-            add(q, 4, (int16_t)(((p0[k].z + p1[k + 1].z) >> 1) + 20 * U), pen);
+    {
+        /* port: each cross-section transformed and projected once, not once a
+           piece either side of it */
+        V3 ring[2][5];
+        int16_t ss[2][5][2];
+        uint8_t cur = 0, k, first = 1;
+        for (z = z0; z <= z1; z += SEG, cur ^= 1) {
+            uint8_t b = section(z / SEG), stripe = (uint8_t)(((z / SEG) - 1) & 1);
+            V3 *p1 = ring[cur], *p0 = ring[cur ^ 1];
+            for (k = 0; k < 5; k++) {
+                xform(tc_x[b][k], tc_y[b][k], z, &p1[k]);
+                if (p1[k].z >= NEAR) project(&p1[k], &ss[cur][k][0], &ss[cur][k][1]);
+            }
+            if (first) { first = 0; continue; }
+            if (p1[2].z < NEAR) continue;
+            for (k = 0; k < 4; k++) {
+                uint8_t pen = (k == 0 || k == 3) ? (stripe ? PEN_KERB : PEN_WHITE) : PEN_TRACK + ((k + stripe) & 1);
+                int16_t key = (int16_t)(((p0[k].z + p1[k + 1].z) >> 1) + 20 * U);
+                if (p0[k].z >= NEAR && p0[k + 1].z >= NEAR && p1[k].z >= NEAR && p1[k + 1].z >= NEAR) {
+                    int16_t c[8];
+                    c[0] = ss[cur ^ 1][k][0];     c[1] = ss[cur ^ 1][k][1];
+                    c[2] = ss[cur][k][0];         c[3] = ss[cur][k][1];
+                    c[4] = ss[cur][k + 1][0];     c[5] = ss[cur][k + 1][1];
+                    c[6] = ss[cur ^ 1][k + 1][0]; c[7] = ss[cur ^ 1][k + 1][1];
+                    add_screen(c, 4, key, pen);
+                } else {
+                    V3 q[4];
+                    q[0] = p0[k]; q[1] = p1[k]; q[2] = p1[k + 1]; q[3] = p0[k + 1];
+                    add(q, 4, key, pen);
+                }
+            }
         }
     }
 }
@@ -346,13 +412,39 @@ static void shadow(int32_t x, int32_t z)
 
 ViewBike view_bikes[RR_RIVALS + 1];
 
-/* a bike as a sprite: where its origin lands, how big, and where a crest
+/* port: the bike drawn as flat polygons seen from behind (the original's
+   models): the hull, the rider in its darker pen, and the boost's flame */
+static void bike_shape(const ViewBike *b, int16_t key)
+{
+    int16_t w = (int16_t)(((int32_t)22 * b->scale) >> 8), cx = b->x, cy = b->y >> 1, s[8];
+    int16_t lean = b->lean / 1100;
+    uint8_t pen = (uint8_t)(PEN_BIKE + 2 * b->colour);
+    if (w < 4) w = 4;
+    if (w > 72) w = 72;
+    s[0] = cx - w / 2; s[1] = cy + lean;
+    s[2] = cx + w / 2; s[3] = cy - lean;
+    s[4] = cx + w / 5; s[5] = cy - w / 4;
+    s[6] = cx - w / 5; s[7] = cy - w / 4;
+    add_screen(s, 4, key, pen);
+    s[0] = cx - w / 6 + lean; s[1] = cy - w / 5;
+    s[2] = cx + w / 6 + lean; s[3] = cy - w / 5;
+    s[4] = cx + lean;         s[5] = cy - w / 2 - 1;
+    add_screen(s, 3, key - 1, pen + 1);
+    if (b->flame) {
+        s[0] = cx - w / 5; s[1] = cy;
+        s[2] = cx + w / 5; s[3] = cy;
+        s[4] = cx;         s[5] = cy + w / 4 + 2;
+        add_screen(s, 3, key - 2, PEN_FLAME);
+    }
+}
+
+/* a bike: where its origin lands, how big, and where a crest
    between it and the camera starts to hide it */
 static void bike(uint8_t n, int32_t fx_, int32_t fy_, int32_t fz_, int32_t yaw, int16_t lean, uint8_t flame)
 {
     ViewBike *b = &view_bikes[n];
     V3 p;
-    int16_t sx, sy, k;
+    int16_t sx, sy;
     int32_t x = fx_ >> 16, z = fz_ >> 16;
     xform(x, fy_ >> 16, z, &p);
     b->on = 0;
@@ -360,26 +452,13 @@ static void bike(uint8_t n, int32_t fx_, int32_t fy_, int32_t fz_, int32_t yaw, 
     project(&p, &sx, &sy);
     b->on = 1;
     b->x = sx;
-    b->y = (int16_t)(CYS - ((((int32_t)p.y * FOVY >> 8) * (((int32_t)1 << 20) / p.z)) >> 12));
+    b->y = screen_y;
     b->scale = (uint16_t)(((int32_t)FOVX * U << 8) / p.z);
     b->yaw = (int16_t)(yaw - (int32_t)0);
     b->lean = lean;
     b->colour = n;
     b->flame = flame;
-    b->cut = 32767;
-    /* a crest in front: the ground between the camera and the bike, at a
-       few points, projected; the highest on the screen hides what is below */
-    if (n)
-        for (k = 1; k < 6; k++) {
-            int32_t wx = camx + (x - camx) * k / 6, wz = camz + (z - camz) * k / 6;
-            V3 c;
-            int16_t cx, cy;
-            xform(wx, height_at((int16_t)floor_div(wx + CELL / 2, CELL), (int16_t)floor_div(wz + CELL / 2, CELL)), wz, &c);
-            if (c.z < NEAR) continue;
-            project(&c, &cx, &cy);
-            cy <<= 1;
-            if (cy < b->cut) b->cut = cy;
-        }
+    bike_shape(b, (int16_t)(p.z - 8 * U));
 }
 
 static void bikes(const RRGame *g, const ViewIn *in)
@@ -426,7 +505,8 @@ static uint8_t bucket(int16_t k)
 
 void view_draw(ViewFill fill)
 {
-    static uint8_t count[256], start[256];
+#define count vr.count_
+#define start vr.start_
     uint16_t i;
     uint8_t b, n, k;
     memset(count, 0, sizeof(count));
